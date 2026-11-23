@@ -255,6 +255,7 @@
     <string name="date_changed">змінено %1$s</string>
     <string name="date_came_true">збулася %1$s</string>
     <string name="action_came_true">Збулося</string>
+    <string name="celebration_came_true">Збулося!</string>
     <string name="snack_came_true">Збулося: «%1$s»</string>
     <string name="photo_add">Додати фото</string>
     <string name="photo_main">Головне фото</string>

@@ -90,6 +90,8 @@ class WishListActions(
     val onManageTags: () -> Unit,
     val onRestore: () -> Unit,
     val onShowMessage: (AppSnackMessage) -> Unit,
+    /** «Сбылось» из режима выбора: праздник один на все отмеченные. */
+    val onCameTrue: () -> Unit = {},
 )
 
 /** Режим выбора и перенос карточек. */
@@ -431,9 +433,12 @@ private fun WishListContent(
                 SelectionDock(
                     isDoneSection = state.section == ListSection.Done,
                     onCompleteToggle = {
-                        selection.onBulkAction(
-                            if (state.section == ListSection.Done) BulkAction.WISH_AGAIN else BulkAction.CAME_TRUE,
-                        )
+                        if (state.section == ListSection.Done) {
+                            selection.onBulkAction(BulkAction.WISH_AGAIN)
+                        } else {
+                            selection.onBulkAction(BulkAction.CAME_TRUE)
+                            actions.onCameTrue()
+                        }
                     },
                     onShare = { openSheet = OpenSheet.SHARE },
                     onDelete = { selection.onBulkAction(BulkAction.DELETE) },

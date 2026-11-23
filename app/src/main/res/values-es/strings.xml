@@ -249,6 +249,7 @@
     <string name="date_changed">editado el %1$s</string>
     <string name="date_came_true">cumplido el %1$s</string>
     <string name="action_came_true">Cumplido</string>
+    <string name="celebration_came_true">¡Cumplido!</string>
     <string name="snack_came_true">Cumplido: «%1$s»</string>
     <string name="photo_add">Añadir foto</string>
     <string name="photo_main">Foto principal</string>

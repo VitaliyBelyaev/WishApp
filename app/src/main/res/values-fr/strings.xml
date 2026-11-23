@@ -248,6 +248,7 @@
     <string name="date_changed">modifié le %1$s</string>
     <string name="date_came_true">réalisé le %1$s</string>
     <string name="action_came_true">Réalisé</string>
+    <string name="celebration_came_true">Réalisé !</string>
     <string name="snack_came_true">Réalisé : « %1$s »</string>
     <string name="photo_add">Ajouter une photo</string>
     <string name="photo_main">Photo principale</string>

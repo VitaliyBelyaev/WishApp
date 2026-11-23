@@ -7,6 +7,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -20,6 +22,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -33,6 +37,8 @@ import ru.vitaliy.belyaev.wishapp.navigation.old.BackupAndRestoreRoute
 import ru.vitaliy.belyaev.wishapp.navigation.old.PrivacyPolicyRoute
 import ru.vitaliy.belyaev.wishapp.navigation.old.SettingsRoute
 import ru.vitaliy.belyaev.wishapp.ui.IncomingShare
+import ru.vitaliy.belyaev.wishapp.ui.components.celebration.CameTrueCelebration
+import ru.vitaliy.belyaev.wishapp.ui.components.celebration.CameTrueCelebrationOverlay
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
 import ru.vitaliy.belyaev.wishapp.ui.screens.about.AboutActions
 import ru.vitaliy.belyaev.wishapp.ui.screens.about.AboutScreen
@@ -51,6 +57,7 @@ import ru.vitaliy.belyaev.wishapp.ui.screens.tags.TagsManageScreen
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreen
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenActions
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenResult
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.BulkAction
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListActions
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListScreen
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.rememberSectionGridStates
@@ -124,6 +131,8 @@ fun AppNavigation(
     val photoHeroLink = remember { PhotoHeroLink() }
     // Сетки разделов списка помнят колонки карточек, пока открыта хотелка. Живут с activity, не во ViewModel
     val sectionGridStates = rememberSectionGridStates()
+    // «Сбылось!» играет над всеми экранами: экран хотелки уходит на список под ним
+    val celebration = remember { CameTrueCelebration() }
     val navigate: (NavKey) -> Unit = { backStack.add(it) }
     val goBack: () -> Unit = { backStack.removeLastOrNull() }
     // Системный «назад», в том числе предиктивный: экран хотелки не перехватывает его и закрывается
@@ -142,6 +151,7 @@ fun AppNavigation(
                     onManageTags = { navigate(TagsManageRoute) },
                     onRestore = { navigate(BackupAndRestoreRoute) },
                     onShowMessage = onShowMessage,
+                    onCameTrue = { celebration.celebrate(title = null) },
                 ),
                 gridStates = sectionGridStates,
                 incomingShare = incomingShare,
@@ -158,7 +168,10 @@ fun AppNavigation(
                     navigate = navigate,
                     goBack = goBack,
                     onShowMessage = onShowMessage,
-                    onResult = { result -> wishScreenResult = result },
+                    onResult = { result ->
+                        if (result.action == BulkAction.CAME_TRUE) celebration.celebrate(result.label)
+                        wishScreenResult = result
+                    },
                 ),
             )
         }
@@ -195,6 +208,19 @@ fun AppNavigation(
         entry<LicenseRoute> { LicenseScreen(name = it.name, onBack = goBack) }
     }
 
+    Box(modifier = modifier) {
+        AppNavDisplay(backStack = backStack, onBack = systemBack, entryProvider = entryProvider)
+        CameTrueCelebrationOverlay(celebration = celebration, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** Переходы между экранами: новый наезжает справа, прежний сдвигается влево на пятую часть. */
+@Composable
+private fun AppNavDisplay(
+    backStack: NavBackStack<NavKey>,
+    onBack: () -> Unit,
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+) {
     val offsetSpec = tween<IntOffset>(TRANSITION_MILLIS, easing = FastOutSlowInEasing)
     // Как в мессенджерах: новый экран целиком наезжает справа, прежний уходит влево на пятую часть.
     // Без затухания: при жесте «назад» верхний экран просто едет за пальцем
@@ -204,8 +230,8 @@ fun AppNavigation(
 
     NavDisplay(
         backStack = backStack,
-        modifier = modifier,
-        onBack = systemBack,
+        modifier = Modifier.fillMaxSize(),
+        onBack = onBack,
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),

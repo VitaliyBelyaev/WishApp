@@ -247,6 +247,7 @@
     <string name="date_changed">edited %1$s</string>
     <string name="date_came_true">came true %1$s</string>
     <string name="action_came_true">It came true!</string>
+    <string name="celebration_came_true">It came true!</string>
     <string name="snack_came_true">Came true: “%1$s”</string>
     <string name="photo_add">Add a photo</string>
     <string name="photo_main">Main photo</string>

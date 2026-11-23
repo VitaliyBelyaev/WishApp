@@ -80,9 +80,9 @@ import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
 /**
  * С чем экран хотелки вернулся на список: [action] `null` у простого «назад». Список дожидается
  * записей в базу, пустую хотелку удаляет, а действие показывает снэкбаром с «Вернуть» и пишет в базу,
- * когда снэкбар закрылся.
+ * когда снэкбар закрылся. [label] — подпись хотелки для праздника на «Сбылось», у других действий `null`.
  */
-data class WishScreenResult(val wishId: String, val action: BulkAction? = null)
+data class WishScreenResult(val wishId: String, val action: BulkAction? = null, val label: String? = null)
 
 /** Действия экрана хотелки, которые ведут на другие экраны. */
 class WishScreenActions(
@@ -124,7 +124,14 @@ fun WishScreen(
     val currentActions by rememberUpdatedState(actions)
     // Уход не ждёт записей в базу: их дожидается список. Поэтому системный «назад» не перехвачен
     // и работает предиктивно, а на список возвращается так же, через AppNavigation
-    val leave: (BulkAction?) -> Unit = { action -> currentActions.onFinished(WishScreenResult(wishId, action)) }
+    val leave: (BulkAction?) -> Unit = { action ->
+        // Подпись с только что набранным названием: в базу оно ещё могло не дойти
+        val label = state?.wish
+            ?.takeIf { action == BulkAction.CAME_TRUE }
+            ?.copy(title = title.orEmpty(), comment = comment.orEmpty())
+            ?.label(resources)
+        currentActions.onFinished(WishScreenResult(wishId, action, label))
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
