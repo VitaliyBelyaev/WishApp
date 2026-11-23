@@ -108,6 +108,7 @@ private enum class OpenSheet { NONE, TAGS, SORT, SHARE }
 @Composable
 fun WishListScreen(
     actions: WishListActions,
+    gridStates: SectionGridStates,
     incomingShare: IncomingShare? = null,
     onIncomingShareHandled: () -> Unit = {},
     wishScreenResult: WishScreenResult? = null,
@@ -163,7 +164,7 @@ fun WishListScreen(
     }
 
     WishListContent(
-        gridStates = viewModel.sectionGridStates,
+        gridStates = gridStates,
         state = state,
         dockSection = dockSection,
         preparingShare = preparingShare,

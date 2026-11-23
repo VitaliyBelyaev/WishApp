@@ -53,6 +53,7 @@ import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenActions
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenResult
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListActions
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListScreen
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.rememberSectionGridStates
 
 /**
  * Навигация нового вида. Прежний вид живёт в `navigation/old` со своим стеком,
@@ -121,6 +122,8 @@ fun AppNavigation(
     }
     // Фото хотелки и просмотр знают друг о друге: фото вырастает из своего места и сжимается обратно
     val photoHeroLink = remember { PhotoHeroLink() }
+    // Сетки разделов списка помнят колонки карточек, пока открыта хотелка. Живут с activity, не во ViewModel
+    val sectionGridStates = rememberSectionGridStates()
     val navigate: (NavKey) -> Unit = { backStack.add(it) }
     val goBack: () -> Unit = { backStack.removeLastOrNull() }
     // Системный «назад», в том числе предиктивный: экран хотелки не перехватывает его и закрывается
@@ -140,6 +143,7 @@ fun AppNavigation(
                     onRestore = { navigate(BackupAndRestoreRoute) },
                     onShowMessage = onShowMessage,
                 ),
+                gridStates = sectionGridStates,
                 incomingShare = incomingShare,
                 onIncomingShareHandled = onIncomingShareHandled,
                 wishScreenResult = wishScreenResult,

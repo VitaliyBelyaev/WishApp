@@ -81,9 +81,6 @@ class WishListViewModel @Inject constructor(
     private val wishWriteQueue: WishWriteQueue,
 ) : BaseViewModel() {
 
-    /** Сетки разделов живут здесь, пока список в стеке: см. [SectionGridStates]. */
-    internal val sectionGridStates = SectionGridStates()
-
     private val _uiState = MutableStateFlow(WishListUiState())
     val uiState: StateFlow<WishListUiState> = _uiState.asStateFlow()
 

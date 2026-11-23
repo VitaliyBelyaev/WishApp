@@ -38,19 +38,34 @@ private val SectionScrollMemorySaver = listSaver<SectionScrollMemory, Any>(
 )
 
 /**
- * Сетки разделов вне композиции, во ViewModel списка. Когда открыта хотелка, список уходит
- * из композиции, и сетка, созданная заново, знала только позицию, но не то, в какой колонке какая
- * карточка. Раскладка шла от карточки на экране, а при прокрутке вверх карточки выше переезжали
- * между колонками. Живая сетка помнит колонки. После смены сортировки у раздела новая сетка.
+ * Сетки разделов вне композиции списка: их держит навигация ([rememberSectionGridStates]). Когда
+ * открыта хотелка, список уходит из композиции, и сетка, созданная заново, знала только позицию,
+ * но не то, в какой колонке какая карточка. Раскладка шла от карточки на экране, а при прокрутке
+ * вверх карточки выше переезжали между колонками. Живая сетка помнит колонки. После смены
+ * сортировки у раздела новая сетка.
+ *
+ * Не во ViewModel: она переживает пересоздание activity, а сетка через узлы своих карточек
+ * держит контекст, то есть прежнюю activity (утечка, найдена LeakCanary 20 ноября 2026).
  */
-internal class SectionGridStates {
+class SectionGridStates internal constructor() {
     private val states = HashMap<String, Pair<String, LazyStaggeredGridState>>()
 
-    fun getOrCreate(section: String, sort: String, create: () -> LazyStaggeredGridState): LazyStaggeredGridState {
+    internal fun getOrCreate(
+        section: String,
+        sort: String,
+        create: () -> LazyStaggeredGridState,
+    ): LazyStaggeredGridState {
         val kept = states[section]?.takeIf { it.first == sort }?.second
         return kept ?: create().also { states[section] = sort to it }
     }
 }
+
+/**
+ * Сетки разделов на время жизни activity. После её пересоздания разделы открываются на
+ * запомненных позициях.
+ */
+@Composable
+fun rememberSectionGridStates(): SectionGridStates = remember { SectionGridStates() }
 
 /**
  * Сетка раздела: новая при смене раздела или сортировки, но на запомненной позиции. Пока открыт
