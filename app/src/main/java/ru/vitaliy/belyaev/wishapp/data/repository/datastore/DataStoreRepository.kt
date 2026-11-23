@@ -227,6 +227,30 @@ class DataStoreRepository @Inject constructor(
         }
     }
 
+    /**
+     * Время последней известной копии в Google Drive, мс от эпохи. Чтобы настройки показывали дату
+     * без запроса в Drive и без сети; `null` — копии нет или аккаунт не подключён.
+     */
+    val lastBackupAtMillisFlow: Flow<Long?> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { it[PreferencesKeys.KEY_LAST_BACKUP_AT] }
+
+    suspend fun updateLastBackupAtMillis(millis: Long?) {
+        dataStore.edit {
+            if (millis == null) {
+                it.remove(PreferencesKeys.KEY_LAST_BACKUP_AT)
+            } else {
+                it[PreferencesKeys.KEY_LAST_BACKUP_AT] = millis
+            }
+        }
+    }
+
     /** Когда последний раз предлагали обновить приложение через Google Play, мс. */
     suspend fun getUpdatePromptShownAtMillis(): Long? = dataStore.data
         .catch { exception ->
@@ -257,5 +281,6 @@ class DataStoreRepository @Inject constructor(
         val KEY_LIST_LAYOUT = stringPreferencesKey("KEY_LIST_LAYOUT")
         val KEY_DONE_SORT_MODE = stringPreferencesKey("KEY_DONE_SORT_MODE")
         val KEY_UPDATE_PROMPT_SHOWN_AT = longPreferencesKey("KEY_UPDATE_PROMPT_SHOWN_AT")
+        val KEY_LAST_BACKUP_AT = longPreferencesKey("KEY_LAST_BACKUP_AT")
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDateTime
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
@@ -40,6 +41,7 @@ import ru.vitaliy.belyaev.wishapp.ui.components.header.PageHeaderCollapse
 import ru.vitaliy.belyaev.wishapp.ui.components.header.headerHeight
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.LocalThemeReveal
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.changeOrApply
+import ru.vitaliy.belyaev.wishapp.ui.screens.backup.formatBackupDate
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
 import ru.vitaliy.belyaev.wishapp.ui.theme.isWallpaperColorsAvailable
@@ -68,6 +70,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lastBackupDate by viewModel.lastBackupDate.collectAsStateWithLifecycle()
     val isLookChoiceAvailable by appViewModel.isUiLookChoiceAvailable.collectAsStateWithLifecycle()
     val shareAppText = stringResource(R.string.share_app_text)
     val reveal = LocalThemeReveal.current
@@ -78,6 +81,7 @@ fun SettingsScreen(
 
     SettingsContent(
         state = state,
+        lastBackupDate = lastBackupDate,
         showLookChoice = isLookChoiceAvailable,
         showColorChoice = isWallpaperColorsAvailable(),
         callbacks = object : SettingsCallbacks {
@@ -128,12 +132,14 @@ internal interface SettingsCallbacks {
 /**
  * @param state `null`, пока тема и цвет не прочитаны: блоки выбора не рисуются, чтобы не мигнул
  * выбор по умолчанию.
+ * @param lastBackupDate дата последней копии под «Резервной копией»; `null` — копии нет или не знаем.
  * @param showColorChoice цвета из обоев есть только на Android 12+. Ниже блок «Цвет» не показываем:
  * из одной «Хурмы» выбирать нечего.
  */
 @Composable
 internal fun SettingsContent(
     state: SettingsState?,
+    lastBackupDate: LocalDateTime?,
     showLookChoice: Boolean,
     showColorChoice: Boolean,
     callbacks: SettingsCallbacks,
@@ -172,6 +178,7 @@ internal fun SettingsContent(
                 SettingsRow(
                     icon = R.drawable.ic_ms_cloud_done,
                     title = stringResource(R.string.backup_title),
+                    subtitle = lastBackupDate?.let { formatBackupDate(it) },
                     onClick = callbacks::onBackup,
                 )
                 SettingsRow(

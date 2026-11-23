@@ -13,7 +13,7 @@ internal class GetExistingBackupInfoUseCase @Inject constructor(
     suspend operator fun invoke(forceRemote: Boolean): BackupInfo {
         // Уже проверяли в этом запуске: и копию, и «копии нет» берём без запроса
         return if (!forceRemote && currentBackupInfoHolder.isKnown) {
-            currentBackupInfoHolder.backupInfo.value
+            currentBackupInfoHolder.backupInfo
         } else {
             getFromRemoteAndUpdateHolder()
         }

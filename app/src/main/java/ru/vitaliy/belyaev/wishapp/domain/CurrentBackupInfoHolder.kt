@@ -14,22 +14,24 @@ import ru.vitaliy.belyaev.wishapp.domain.model.BackupInfo
 @Singleton
 internal class CurrentBackupInfoHolder @Inject constructor() {
 
-    private val _backupInfo: MutableStateFlow<BackupInfo> = MutableStateFlow(BackupInfo.None())
-    val backupInfo: StateFlow<BackupInfo> = _backupInfo.asStateFlow()
+    private val _knownInfo: MutableStateFlow<BackupInfo?> = MutableStateFlow(null)
+
+    /** Ответ последней проверки, в том числе «копии нет»; `null` — в этом запуске не проверяли. */
+    val knownInfo: StateFlow<BackupInfo?> = _knownInfo.asStateFlow()
+
+    val backupInfo: BackupInfo
+        get() = _knownInfo.value ?: BackupInfo.None()
 
     /** Копию в этом запуске уже проверяли: [backupInfo] — ответ, в том числе «копии нет». */
-    @Volatile
-    var isKnown: Boolean = false
-        private set
+    val isKnown: Boolean
+        get() = _knownInfo.value != null
 
     fun updateBackupInfo(backupInfo: BackupInfo) {
-        _backupInfo.value = backupInfo
-        isKnown = true
+        _knownInfo.value = backupInfo
     }
 
     /** Вышли из аккаунта или доступ отозван: о копии снова ничего не известно. */
     fun clear() {
-        _backupInfo.value = BackupInfo.None()
-        isKnown = false
+        _knownInfo.value = null
     }
 }

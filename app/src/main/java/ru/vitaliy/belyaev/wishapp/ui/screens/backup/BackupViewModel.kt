@@ -200,7 +200,7 @@ internal class BackupViewModel @Inject constructor(
     private suspend fun checkBackup(forceRemote: Boolean) {
         // Копию уже проверяли в этом запуске: показываем сразу, без «Проверяем», обновить — кнопкой
         if (!forceRemote && currentBackupInfoHolder.isKnown) {
-            showInfo(currentBackupInfoHolder.backupInfo.value)
+            showInfo(currentBackupInfoHolder.backupInfo)
             return
         }
         val previous = _state.value.status

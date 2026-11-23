@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +50,7 @@ import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.RevealOrigin
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.revealOrigin
+import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.TokenColors
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppRadius
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
@@ -84,26 +87,29 @@ private fun Modifier.choiceTile(selected: Boolean, shape: Shape, outline: Color,
  */
 @Composable
 internal fun LookTiles(onClassic: () -> Unit) {
+    // Снимки в теме приложения: в тёмной теме светлый список на плитке выглядел чужим
+    val isDark = AppThemeExtras.isDark
     Column {
+        // Плитки одной высоты, даже если подпись одной переносится на вторую строку
         Row(
-            modifier = Modifier.selectableGroup(),
+            modifier = Modifier.selectableGroup().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(WishAppSpacing.s2),
         ) {
             LookTile(
-                image = R.drawable.look_preview_new,
+                image = if (isDark) R.drawable.look_preview_new_dark else R.drawable.look_preview_new,
                 title = stringResource(R.string.look_new),
                 note = stringResource(R.string.look_new_sub),
                 selected = true,
                 onClick = {},
-                modifier = Modifier.weight(1f).testTag(SettingsTestTags.LOOK_NEW),
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag(SettingsTestTags.LOOK_NEW),
             )
             LookTile(
-                image = R.drawable.look_preview_classic,
+                image = if (isDark) R.drawable.look_preview_classic_dark else R.drawable.look_preview_classic,
                 title = stringResource(R.string.look_classic),
                 note = stringResource(R.string.look_classic_sub),
                 selected = false,
                 onClick = onClassic,
-                modifier = Modifier.weight(1f).testTag(SettingsTestTags.LOOK_CLASSIC),
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag(SettingsTestTags.LOOK_CLASSIC),
             )
         }
         Text(
@@ -131,11 +137,11 @@ private fun LookTile(
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = WishAppSpacing.s2, end = WishAppSpacing.s2, top = WishAppSpacing.s2, bottom = 10.dp),
     ) {
-        // Снимок верхней части экрана, 108 × 140 dp: видно шапку и первые карточки
+        // Снимок верхней части экрана, 108 × 150 dp: видно шапку и первые карточки
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(LookPreviewHeight)
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.surfaceContainerHigh),
             contentAlignment = Alignment.TopCenter,
@@ -145,7 +151,7 @@ private fun LookTile(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
-                modifier = Modifier.width(108.dp).height(140.dp),
+                modifier = Modifier.width(LookPreviewWidth).height(LookPreviewHeight),
             )
         }
         Row(
@@ -363,6 +369,10 @@ internal fun SettingsRow(
 }
 
 private val ROW_MIN_HEIGHT: Dp = 56.dp
+
+/** Снимки `look_preview_*` сняты в 324 × 450 px, это 108 × 150 dp при xxhdpi. */
+private val LookPreviewWidth: Dp = 108.dp
+private val LookPreviewHeight: Dp = 150.dp
 
 /** Цвет кружка «Как обои», если обоев не прочитать: тот же, что в прототипе. */
 private val WALLPAPER_FALLBACK = Color(0xFF4A5C92)

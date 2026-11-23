@@ -202,7 +202,7 @@ CI в репозитории **нет** — проверяй вручную.
 - Тестов мало: несколько юнит-тестов, тесты миграций и правил базы в `shared`,
   `DatabaseRepositoryDeleteTest`, `SmokeTest`, `WishListScreenTest`, `NewWishSheetTest`,
   `WishScreenTest`, `PhotoViewerTest`, `SettingsScreenTest`, `TagsManageScreenTest`, `BackupScreenTest`,
-  `AboutScreenTest`, `RestoreBackupUseCaseTest`, `OpenSourceLicensesTest`, `TapStreakTest`.
+  `AboutScreenTest`, `RestoreBackupUseCaseTest`, `OpenSourceLicensesTest`, `TapStreakTest`, `LastBackupDateTest`.
 - Release на Android подписан тестовым keystore — это не production-подпись.
 - Легаси: `iosApp/WishApp/ui/MainScreen/` не входит в Xcode-таргет.
 - `WishDetailedViewModel` сразу создаёт пустое желание; при выходе пустая запись

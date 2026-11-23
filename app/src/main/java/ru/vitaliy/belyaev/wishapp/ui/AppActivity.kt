@@ -180,8 +180,9 @@ internal class AppActivity : AppCompatActivity() {
     }
 
     /**
-     * Выход заставки, как в прототипе: значок дорисовывается до конца, стоит SPLASH_SETTLE_MS,
-     * потом уменьшается и гаснет вместе с фоном. Гасить значок отдельно нужно: на Android 12+ он
+     * Выход заставки: как только приложение готово, значок чуть увеличивается и гаснет вместе с
+     * фоном. Если галочка в значке ещё рисуется, ждём только её (анимация 500 мс от появления
+     * заставки), без паузы после. Гасить значок отдельно нужно: на Android 12+ он
      * рисуется своим слоем, и прозрачность заставки на него не действует. Заставка
      * растворяется в экран за 200 мс. Хотелки за это время грузятся под ней; не успели — список
      * покажет заготовки карточек. Ниже Android 12 значок не анимируется, и ждать нечего. При
@@ -191,8 +192,7 @@ internal class AppActivity : AppCompatActivity() {
         // Начало анимации значка система отдаёт по настенным часам, не по uptimeMillis
         val iconLeftMs = provider.iconAnimationStartMillis + provider.iconAnimationDurationMillis -
             System.currentTimeMillis()
-        // Короткая пауза, когда значок уже встал, как в прототипе
-        val delayMs = iconLeftMs.coerceIn(0L, SPLASH_ICON_MAX_WAIT_MS) + SPLASH_SETTLE_MS
+        val delayMs = iconLeftMs.coerceIn(0L, SPLASH_ICON_MAX_WAIT_MS)
         provider.iconView.animate()
             .setStartDelay(delayMs)
             .setDuration(SPLASH_EXIT_MS)
@@ -218,12 +218,11 @@ internal class AppActivity : AppCompatActivity() {
 private const val FIRST_CONTENT_WAIT_MS = 300L
 
 private const val SPLASH_EXIT_MS = 200L
-private const val SPLASH_SETTLE_MS = 50L
 
 /** Ускорение на выходе, `cubic-bezier(.3, 0, .8, .15)` из прототипа. */
 @Suppress("MagicNumber") // Точки кривой Безье, именовать их нечего
 private fun splashExitEasing() = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
-private const val SPLASH_EXIT_ICON_SCALE = 0.86f
+private const val SPLASH_EXIT_ICON_SCALE = 1.2f
 
-/** Значок заставки рисуется около 940 мс; больше секунды не ждём, даже если система сказала иначе. */
-private const val SPLASH_ICON_MAX_WAIT_MS = 1_000L
+/** Галочка в значке рисуется 500 мс; дольше не ждём, даже если система сказала иначе. */
+private const val SPLASH_ICON_MAX_WAIT_MS = 500L

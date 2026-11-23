@@ -1,7 +1,5 @@
 package ru.vitaliy.belyaev.wishapp.ui.screens.backup
 
-import android.icu.text.DateFormat as IcuDateFormat
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +35,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -53,9 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.Date
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.BackupInfo
 import ru.vitaliy.belyaev.wishapp.ui.components.header.HeaderButtonSize
@@ -532,20 +525,6 @@ private fun backupDetails(backup: BackupInfo.Value): String =
 /** Размер и телефон, с которого сделана копия. */
 private fun backupMeta(backup: BackupInfo.Value): String =
     listOfNotNull(BytesSizeFormatter.format(backup.sizeInBytes), backup.device).joinToString(", ")
-
-/**
- * Дата по правилам языка: «15 октября в 18:30», год — только если не текущий. ICU по шаблону-скелету
- * сам ставит месяц в нужный падеж, `java.time` на Android даёт «15 октябрь».
- */
-@Composable
-@ReadOnlyComposable
-private fun formatBackupDate(dateTime: LocalDateTime): String {
-    val locale = LocalLocale.current.platformLocale
-    val hours = if (DateFormat.is24HourFormat(LocalContext.current)) "Hmm" else "hmm"
-    val skeleton = (if (dateTime.year == LocalDateTime.now().year) "dMMMM" else "dMMMMyyyy") + hours
-    val date = Date.from(dateTime.atZone(ZoneId.systemDefault()).toInstant())
-    return IcuDateFormat.getInstanceForSkeleton(skeleton, locale).format(date)
-}
 
 object BackupTestTags {
     const val CONTENT = "backup_content"
