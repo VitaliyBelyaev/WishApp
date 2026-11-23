@@ -278,7 +278,7 @@ private fun AppIconImage() {
     ) {
         val layer = Modifier.requiredSize(AppIconSize * ADAPTIVE_ICON_SCALE)
         Image(
-            painter = painterResource(R.mipmap.ic_launcher_background),
+            painter = painterResource(R.drawable.ic_launcher_background),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = layer,
