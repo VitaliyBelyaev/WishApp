@@ -36,6 +36,7 @@ internal class DemoData(language: String) {
 
     val firstTagTitle: String = electronicsTag
     val newTagTitle: String = text("Подарки", "Gifts")
+    val newWishTitle: String = text("Робот-пылесос", "Robot vacuum")
     val firstWishTitle: String = text("Беспроводные наушники", "Wireless headphones")
     val firstWishComment: String = text(
         "С шумоподавлением, лучше чёрные. Хотелось бы к отпуску.",

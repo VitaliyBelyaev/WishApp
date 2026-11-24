@@ -965,7 +965,8 @@ open iosApp/WishApp.xcodeproj
 - **`Pods/` не в git** — iOS-зависимости через SPM.
 - **Тестов мало:** `shared` — `LinksAdapterTest`, `DatabaseMigrationTest`,
   `DatabaseRepositoryRulesTest`, `app` — `BytesSizeFormatterTest`,
-  `WishDetailedViewModelTest`, `DatabaseRepositoryDeleteTest`, `SmokeTest`, `WishListScreenTest`,
+  `WishDetailedViewModelTest`, `DatabaseRepositoryDeleteTest`, `SmokeTest` и `NewLookSmokeTest` (успешный
+  сценарий в классическом и новом виде, идут и на `autotest`), `WishListScreenTest`,
   `NewWishSheetTest` и `WishScreenTest` (UI-тесты экрана списка, шторки новой хотелки и экрана
   хотелки в новом виде, общая основа `WishListUiTest`: вкладки, шторки, меню, поиск, прокрутка,
   «назад», создание хотелки, «Сбылось» и удаление с «Вернуть»;

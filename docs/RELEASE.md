@@ -143,9 +143,10 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | g
 ```bash
 BUILD_TYPE=autotest scripts/run_smoke_test.sh
 scripts/take_screenshots.sh ru,en light,dark
+LOOK=new scripts/take_screenshots.sh ru,en light,dark
 ```
 
-- Smoke-тест идёт на сборке `autotest`: она как `release`, с теми же правилами
+- Smoke-тесты (`SmokeTest` в классическом виде и `NewLookSmokeTest` в новом) идут на сборке `autotest`: она как `release`, с теми же правилами
   R8, но подписана тестовым ключом и с тем же id, что у debug
   (`ru.vitaliy.belyaev.wishapp.debug`): поставится поверх debug-сборки. Он ловит то, что R8 вырезал или
   переименовал, а на debug этого не видно. Сам подписанный кандидат тест не

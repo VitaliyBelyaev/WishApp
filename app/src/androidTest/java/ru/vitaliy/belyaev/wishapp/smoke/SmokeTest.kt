@@ -6,10 +6,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -45,8 +49,9 @@ import ru.vitaliy.belyaev.wishapp.screenshots.wishImageMatcher
 import ru.vitaliy.belyaev.wishapp.shared.data.WishAppSdk
 import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.createEmptyWish
-import ru.vitaliy.belyaev.wishapp.testing.openClassicLook
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
+import ru.vitaliy.belyaev.wishapp.ui.screens.settings.SettingsTestTags
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListTourTags
 
 /**
  * Проверка, что приложение запускается, все экраны открываются и основные действия
@@ -102,9 +107,34 @@ internal class SmokeTest {
         }
     }
 
-    /** Smoke-тест проходит по прежнему виду, а по умолчанию открывается новый. */
+    /**
+     * Smoke-тест проходит по прежнему виду, а по умолчанию открывается новый. Переключаемся как
+     * пользователь: тур кнопкой «Дальше» до конца, потом «Классический» в настройках. Прямой вызов
+     * ViewModel не годится: на сборке autotest R8 переименовывает её методы.
+     */
     @Before
-    fun useClassicLook() = rule.openClassicLook()
+    fun useClassicLook() {
+        val tourCard = hasTestTag(WishListTourTags.CARD)
+        val newLookMenu = hasContentDescription(string(R.string.cd_more))
+        val classicList = hasContentDescription("Add wish")
+        val shown = { matcher: SemanticsMatcher -> rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        // Данные стираются один раз на запуск: если раньше шёл NewLookSmokeTest, тур уже пройден
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { shown(tourCard) || shown(newLookMenu) || shown(classicList) }
+        if (shown(classicList)) return
+        // Новой установке тур кончается «Понятно», обновившимся — «Оставить новый»
+        repeat(MAX_TOUR_STEPS) {
+            if (rule.onAllNodes(tourCard).fetchSemanticsNodes().isEmpty()) return@repeat
+            rule.onNode(hasTestTag(WishListTourTags.NEXT)).performClick()
+            rule.waitForIdle()
+        }
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { rule.onAllNodes(tourCard).fetchSemanticsNodes().isEmpty() }
+        clickDescription(string(R.string.cd_more))
+        rule.onNode(hasText(string(R.string.settings)) and hasClickAction()).performClick()
+        val classic = hasTestTag(SettingsTestTags.LOOK_CLASSIC)
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { rule.onAllNodes(classic).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(classic).performClick()
+        waitForList()
+    }
 
     @Test
     fun mainFlow() {
@@ -602,6 +632,7 @@ internal class SmokeTest {
     private companion object {
 
         const val WAIT_TIMEOUT_MILLIS = 10_000L
+        const val MAX_TOUR_STEPS = 10
         const val BACKUP_SIGN_IN_TIMEOUT_MILLIS = 30_000L
         const val FILLER_WISHES_COUNT = 30
         const val TITLE_FIELD_INDEX = 0

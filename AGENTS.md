@@ -127,8 +127,9 @@
 ./gradlew :shared:allTests
 ```
 
-Smoke-тест на эмуляторе (успешный сценарий по всем экранам),
-удобно после обновления зависимостей. Стирает данные debug-приложения:
+Smoke-тест на эмуляторе (успешный сценарий по всем экранам, `SmokeTest` в классическом
+виде и `NewLookSmokeTest` в новом), удобно после обновления зависимостей. Стирает данные
+debug-приложения:
 
 ```bash
 scripts/run_smoke_test.sh
@@ -193,7 +194,9 @@ CI в репозитории **нет** — проверяй вручную.
 - **Идёт редизайн Android.** Прежний вид живёт в `ui/old` и `navigation/old` и не меняется,
   новые экраны пишутся в `ui` и `navigation` со своей темой `ui/theme`. По умолчанию новый вид,
   классический — по выбору пользователя в настройках. `SmokeTest` и `ScreenshotsTest` сами включают
-  классический (`openClassicLook`).
+  классический, `NewLookSmokeTest` и `NewLookScreenshotsTest` снимают новый
+  (`LOOK=new scripts/take_screenshots.sh`, папки `new-<locale>-<theme>`). Smoke-тесты идут и на R8-сборке
+  `autotest`, поэтому вид переключают через интерфейс, а не вызовом классов приложения.
 - **iOS на паузе и отсутствует в App Store**; после изменений в `shared` проверяем
   только компиляцию модуля под iOS (правило 10).
 - Изображения, сортировка списка и выбор темы есть **только на Android**.
@@ -202,7 +205,7 @@ CI в репозитории **нет** — проверяй вручную.
 - ktlint и detekt не проверяют `ui/old` и `navigation/old`; detekt 2.0 пока в альфе,
   `detekt` и `composeRules` в `libs.versions.toml` поднимай вместе.
 - Тестов мало: несколько юнит-тестов, тесты миграций и правил базы в `shared`,
-  `DatabaseRepositoryDeleteTest`, `SmokeTest`, `WishListScreenTest`, `NewWishSheetTest`,
+  `DatabaseRepositoryDeleteTest`, `SmokeTest`, `NewLookSmokeTest`, `WishListScreenTest`, `NewWishSheetTest`,
   `WishScreenTest`, `PhotoViewerTest`, `SettingsScreenTest`, `TagsManageScreenTest`, `BackupScreenTest`,
   `AboutScreenTest`, `LookTourTest`, `LookTourRulesTest`, `RestoreBackupUseCaseTest`, `OpenSourceLicensesTest`, `TapStreakTest`, `LastBackupDateTest`.
 - Release на Android подписан тестовым keystore — это не production-подпись.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Быстрая проверка, что приложение собирается, запускается и основные экраны
-# открываются. Удобно запускать после обновления зависимостей.
+# открываются, в обоих видах: SmokeTest проходит классический, NewLookSmokeTest
+# новый. Удобно запускать после обновления зависимостей.
 #
 #   scripts/run_smoke_test.sh
 #
@@ -38,7 +39,7 @@ case "$BUILD_TYPE" in
 esac
 BUILD_TYPE_TASK="$(printf '%s' "${BUILD_TYPE:0:1}" | tr '[:lower:]' '[:upper:]')${BUILD_TYPE:1}"
 APP_ID="ru.vitaliy.belyaev.wishapp.debug"
-TEST_CLASS="${TEST_CLASS:-ru.vitaliy.belyaev.wishapp.smoke.SmokeTest}"
+TEST_CLASS="${TEST_CLASS:-ru.vitaliy.belyaev.wishapp.smoke.SmokeTest,ru.vitaliy.belyaev.wishapp.smoke.NewLookSmokeTest}"
 TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"

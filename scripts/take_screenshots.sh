@@ -13,6 +13,11 @@
 # Другое устройство выбирается явно, его debug-приложение тоже будет очищено:
 #
 #   DEVICE_SERIAL=R5CT1234 scripts/take_screenshots.sh
+#
+# По умолчанию снимается прежний вид (ScreenshotsTest). Новый вид снимает NewLookScreenshotsTest
+# в папки new-<locale>-<theme>:
+#
+#   LOOK=new scripts/take_screenshots.sh ru,en light,dark
 
 set -euo pipefail
 
@@ -24,7 +29,18 @@ EMULATOR_PORT="${EMULATOR_PORT:-5580}"
 DEVICE_SERIAL="${DEVICE_SERIAL:-}"
 SERIAL="${DEVICE_SERIAL:-emulator-$EMULATOR_PORT}"
 APP_ID="ru.vitaliy.belyaev.wishapp.debug"
-TEST_CLASS="ru.vitaliy.belyaev.wishapp.screenshots.ScreenshotsTest"
+LOOK="${LOOK:-classic}"
+case "$LOOK" in
+    classic)
+        TEST_CLASS="ru.vitaliy.belyaev.wishapp.screenshots.ScreenshotsTest"
+        FOLDER_PREFIX=""
+        ;;
+    new)
+        TEST_CLASS="ru.vitaliy.belyaev.wishapp.screenshots.NewLookScreenshotsTest"
+        FOLDER_PREFIX="new-"
+        ;;
+    *) echo "LOOK может быть classic или new, а не $LOOK" >&2; exit 1 ;;
+esac
 TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -189,7 +205,7 @@ demo_command() {
 run_tests() {
     local locale="$1"
     local theme="$2"
-    local output_dir="$SCREENSHOTS_DIR/$locale-$theme"
+    local output_dir="$SCREENSHOTS_DIR/$FOLDER_PREFIX$locale-$theme"
     local night="no"
     [ "$theme" = "dark" ] && night="yes"
 

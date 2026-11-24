@@ -57,8 +57,9 @@ import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListTestTags
  * Общая основа UI-тестов нового вида списка: заполняет базу, включает новый вид с настройками списка
  * по умолчанию и даёт поиск элементов, действия, ожидания и снимки экрана. Работает через настоящую
  * активность и базу, как [ru.vitaliy.belyaev.wishapp.smoke.SmokeTest], и так же стирает базу,
- * поэтому без аргумента `-e smoke true` пропускается. Новый вид пока выбирается только в debug,
- * поэтому на сборке autotest тесты пропускаются.
+ * поэтому без аргумента `-e smoke true` пропускается. Тесты вызывают классы приложения напрямую,
+ * а R8 их переименовывает, поэтому на сборке autotest они пропускаются; новый вид на ней проверяет
+ * [ru.vitaliy.belyaev.wishapp.smoke.NewLookSmokeTest].
  *
  * Снимки экрана в ключевых состояниях складываются в `files/wishlist-test` приложения на устройстве,
  * скрипт забирает их в `app/build/wishlist-test-screenshots`: по ним видно, что всё выглядит как задумано.
@@ -89,7 +90,7 @@ internal abstract class WishListUiTest {
                     "Запускайте через scripts/run_smoke_test.sh",
                     InstrumentationRegistry.getArguments().getString("smoke") == "true",
                 )
-                assumeTrue("Новый вид пока выбирается только в debug", BuildConfig.DEBUG)
+                assumeTrue("Тесты трогают классы приложения, которые R8 переименовывает", BuildConfig.DEBUG)
                 FirebaseAnalytics.getInstance(targetContext).setAnalyticsCollectionEnabled(false)
                 FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled = false
                 AmplitudeWrapper.amplitude?.configuration?.optOut = true

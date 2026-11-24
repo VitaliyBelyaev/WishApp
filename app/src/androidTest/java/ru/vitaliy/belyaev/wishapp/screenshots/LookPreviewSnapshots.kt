@@ -55,7 +55,7 @@ internal class LookPreviewSnapshots {
             "Запускайте через scripts/run_smoke_test.sh",
             InstrumentationRegistry.getArguments().getString("smoke") == "true",
         )
-        assumeTrue("Новый вид пока выбирается только в debug", BuildConfig.DEBUG)
+        assumeTrue("Тест трогает классы приложения, которые R8 переименовывает", BuildConfig.DEBUG)
         assumeTrue("Язык приложения меняется с Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
     }
 
