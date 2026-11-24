@@ -17,7 +17,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,12 +38,23 @@ import ru.vitaliy.belyaev.wishapp.ui.theme.tokenShadow
 /**
  * Показывает сообщения из [messages] в [hostState]. Новое сообщение сразу заменяет текущее,
  * а заменённое считается подтверждённым: у него вызывается `onDismiss`.
+ *
+ * [sticky] — снэкбар без срока, например «Обновление загружено · Перезапустить». Он висит, пока
+ * его не смахнут (`onDismiss`) или не нажмут кнопку (`onAction`). Сообщение из [messages] его только
+ * прячет, без вызовов, и после этого он показывается снова.
  */
 @Composable
-fun CollectAppSnackMessages(messages: Flow<AppSnackMessage>, hostState: SnackbarHostState) {
+fun CollectAppSnackMessages(
+    messages: Flow<AppSnackMessage>,
+    hostState: SnackbarHostState,
+    sticky: AppSnackMessage? = null,
+) {
+    var isMessageShowing by remember { mutableStateOf(false) }
     LaunchedEffect(messages, hostState) {
         messages.collectLatest { message ->
             var isResolved = false
+            // Перезапуск эффекта ниже отменяет показ sticky и освобождает очередь хоста
+            isMessageShowing = true
             try {
                 // Снэкбар с отменой по умолчанию висит 6 секунд: свои сроки Material — 4 и 10
                 val millis = message.durationMillis
@@ -74,7 +89,21 @@ fun CollectAppSnackMessages(messages: Flow<AppSnackMessage>, hostState: Snackbar
                 if (!isResolved) {
                     message.onDismiss?.invoke()
                 }
+                isMessageShowing = false
             }
+        }
+    }
+    LaunchedEffect(sticky, hostState, isMessageShowing) {
+        if (sticky == null || isMessageShowing) return@LaunchedEffect
+        val result = hostState.showSnackbar(
+            message = sticky.text,
+            actionLabel = sticky.actionLabel,
+            duration = SnackbarDuration.Indefinite,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            sticky.onAction?.invoke()
+        } else {
+            sticky.onDismiss?.invoke()
         }
     }
 }

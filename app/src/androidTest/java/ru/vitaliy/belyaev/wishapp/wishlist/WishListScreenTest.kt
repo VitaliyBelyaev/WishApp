@@ -21,12 +21,15 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.vitaliy.belyaev.wishapp.R
+import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListTestTags
 
 /**
@@ -540,6 +543,38 @@ internal class WishListScreenTest : WishListUiTest() {
         longPressInPlace(wish(TOP_WISH))
         waitUntilExists(selectionCount(1))
         rule.onNode(hasTestTag(WishListTestTags.SELECTION_DONE)).assert(hasText(string(R.string.wish_again)))
+    }
+
+    @Test
+    fun updateSnackbarStaysUntilSwipedAway() {
+        val appViewModel = ViewModelProvider(rule.activity)[AppActivityViewModel::class.java]
+        val updateSnack = hasText(string(R.string.update_downloaded_text))
+        rule.runOnUiThread { appViewModel.onUpdateDownloaded() }
+        waitUntilExists(updateSnack)
+        waitUntilExists(hasText(string(R.string.update_restart_action)) and hasClickAction())
+        screenshot("update_ready")
+
+        // Другое сообщение снэкбар обновления только прячет, потом он возвращается
+        rule.runOnUiThread { appViewModel.showSnackMessageOnMain(OTHER_MESSAGE) }
+        waitUntilExists(hasText(OTHER_MESSAGE))
+        rule.onNode(updateSnack).assertDoesNotExist()
+        rule.onNode(hasText(OTHER_MESSAGE)).performTouchInput { swipeRight() }
+        waitUntilGone(hasText(OTHER_MESSAGE))
+        waitUntilExists(updateSnack)
+
+        // Смахнули — в этом запуске больше не показывается
+        rule.onNode(updateSnack).performTouchInput { swipeRight() }
+        waitUntilGone(updateSnack)
+        rule.runOnUiThread { appViewModel.showSnackMessageOnMain(OTHER_MESSAGE) }
+        waitUntilExists(hasText(OTHER_MESSAGE))
+        rule.onNode(hasText(OTHER_MESSAGE)).performTouchInput { swipeRight() }
+        waitUntilGone(hasText(OTHER_MESSAGE))
+        rule.waitForIdle()
+        rule.onNode(updateSnack).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val OTHER_MESSAGE = "Other message"
     }
 
     // region Выбор и перенос

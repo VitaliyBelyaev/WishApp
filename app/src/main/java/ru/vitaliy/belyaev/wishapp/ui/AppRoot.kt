@@ -24,8 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
 import ru.vitaliy.belyaev.wishapp.navigation.AppNavigation
@@ -37,6 +39,7 @@ import ru.vitaliy.belyaev.wishapp.ui.components.reveal.rememberThemeRevealState
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.themeReveal
 import ru.vitaliy.belyaev.wishapp.ui.core.review.BlockReviewWhile
 import ru.vitaliy.belyaev.wishapp.ui.core.review.LocalReviewGate
+import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackbarHost
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.CollectAppSnackMessages
 import ru.vitaliy.belyaev.wishapp.ui.old.theme.WishAppTheme as OldWishAppTheme
@@ -82,7 +85,11 @@ internal fun NewLookRoot(
         val snackbarHostState = remember { SnackbarHostState() }
         // Над нижней панелью снэкбар поднят, на экранах без неё стоит у края. Сообщает навигация
         var isSnackbarLifted by remember { mutableStateOf(true) }
-        CollectAppSnackMessages(messages = appViewModel.showSnackOnMainFlow, hostState = snackbarHostState)
+        CollectAppSnackMessages(
+            messages = appViewModel.showSnackOnMainFlow,
+            hostState = snackbarHostState,
+            sticky = rememberUpdateReadySnack(appViewModel),
+        )
 
         val appearance = MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.primary
         SideEffect { reveal.appearance = appearance }
@@ -124,6 +131,29 @@ internal fun NewLookRoot(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Мягкое обновление скачано: «Обновление загружено · Перезапустить» на любом экране, пока его не смахнут
+ * или не перезапустят. Как и в прежнем виде, закрытый снэкбар в этом запуске больше не появляется.
+ */
+@Composable
+private fun rememberUpdateReadySnack(appViewModel: AppActivityViewModel): AppSnackMessage? {
+    val isUpdateReady by appViewModel.isUpdateReadyToInstall.collectAsStateWithLifecycle()
+    val text = stringResource(R.string.update_downloaded_text)
+    val action = stringResource(R.string.update_restart_action)
+    return remember(isUpdateReady, text, action) {
+        if (isUpdateReady) {
+            AppSnackMessage(
+                text = text,
+                actionLabel = action,
+                onAction = appViewModel::onRestartForUpdateClicked,
+                onDismiss = appViewModel::onUpdateSnackbarDismissed,
+            )
+        } else {
+            null
         }
     }
 }
