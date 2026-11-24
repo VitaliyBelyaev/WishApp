@@ -55,12 +55,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import kotlin.math.abs
 import kotlin.math.floor
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.ImageRef
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.ui.components.dock.floatingDarkOutline
+import ru.vitaliy.belyaev.wishapp.ui.components.wish.PHOTO_FADE_MILLIS
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.linkHost
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.toPaperTone
 import ru.vitaliy.belyaev.wishapp.ui.screens.newwish.TagDot
@@ -174,7 +176,11 @@ internal fun WishPhotos(
             val image = images[page]
             // Свой ключ кэша: переход в просмотр берёт эту же картинку сразу, без загрузки
             val request = remember(image.id) {
-                ImageRequest.Builder(context).data(image).memoryCacheKey(heroCacheKey(image.id)).build()
+                ImageRequest.Builder(context)
+                    .data(image)
+                    .memoryCacheKey(heroCacheKey(image.id))
+                    .crossfade(PHOTO_FADE_MILLIS)
+                    .build()
             }
             AsyncImage(
                 model = request,

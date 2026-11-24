@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -58,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppElevation
@@ -284,7 +287,7 @@ internal fun WishPhoto(photos: List<Any>, modifier: Modifier = Modifier) {
         }
         current >= photos.size -> LostPhoto(modifier)
         else -> AsyncImage(
-            model = photos[current],
+            model = fadeInPhoto(photos[current]),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onError = { current++ },
@@ -292,6 +295,21 @@ internal fun WishPhoto(photos: List<Any>, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/**
+ * Фото проявляется за [PHOTO_FADE_MILLIS], когда загрузилось, а не появляется рывком поверх фона.
+ * Из кэша в памяти Coil показывает его сразу, без затухания: при прокрутке ничего не мигает.
+ */
+@Composable
+private fun fadeInPhoto(data: Any): ImageRequest {
+    val context = LocalContext.current
+    return remember(context, data) {
+        ImageRequest.Builder(context).data(data).crossfade(PHOTO_FADE_MILLIS).build()
+    }
+}
+
+/** Затухание фото при загрузке, по таблице «Движение» дизайн-системы. */
+internal const val PHOTO_FADE_MILLIS = 150
 
 /** Модель фото, которое в превью рисуется как пропавшее. */
 internal const val PREVIEW_LOST_PHOTO = "preview://lost"
