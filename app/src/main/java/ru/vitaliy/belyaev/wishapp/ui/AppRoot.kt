@@ -35,6 +35,8 @@ import ru.vitaliy.belyaev.wishapp.ui.components.dock.FloatingDockHeight
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.LocalThemeReveal
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.rememberThemeRevealState
 import ru.vitaliy.belyaev.wishapp.ui.components.reveal.themeReveal
+import ru.vitaliy.belyaev.wishapp.ui.core.review.BlockReviewWhile
+import ru.vitaliy.belyaev.wishapp.ui.core.review.LocalReviewGate
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackbarHost
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.CollectAppSnackMessages
 import ru.vitaliy.belyaev.wishapp.ui.old.theme.WishAppTheme as OldWishAppTheme
@@ -93,7 +95,12 @@ internal fun NewLookRoot(
                 .themeReveal(reveal),
             color = MaterialTheme.colorScheme.surface,
         ) {
-            CompositionLocalProvider(LocalThemeReveal provides reveal) {
+            CompositionLocalProvider(
+                LocalThemeReveal provides reveal,
+                LocalReviewGate provides appViewModel::setReviewBlocked,
+            ) {
+                // Снэкбар с «Вернуть» держит запрос оценки: окно Google Play закрыло бы отмену
+                BlockReviewWhile(active = snackbarHostState.currentSnackbarData?.visuals?.actionLabel != null)
                 Box(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(
                         onShowMessage = appViewModel::showSnack,

@@ -14,6 +14,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.WishImagesViewerScreenShowEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorKind
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorScreen
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ImagesSource
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoAction
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoClickedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishImagesViewerDeleteImageConfirmedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.errorShownEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.imagesSelectedEvent
 import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.ImageRef
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.ImagesRepository
@@ -68,14 +77,19 @@ class PhotoViewerViewModel @AssistedInject constructor(
     fun onMakeMain(image: ImageRef) {
         if (_images.value?.firstOrNull()?.id == image.id) return
         writeQueue.setMainImage(wishId, image.id)
+        analyticsRepository.trackEvent(NewLookEvent("Wish Images Viewer Screen - Make Main Clicked"))
         eventChannel.trySend(PhotoViewerEvent.MainSet)
     }
 
     fun onDelete(image: ImageRef) {
         writeQueue.hideImage(image.id)
+        analyticsRepository.trackEvent(WishImagesViewerDeleteImageConfirmedEvent)
         eventChannel.trySend(
             PhotoViewerEvent.Deleted(
-                onUndo = { writeQueue.restoreImage(image.id) },
+                onUndo = {
+                    analyticsRepository.trackEvent(UndoClickedEvent(UndoAction.DELETE_IMAGE))
+                    writeQueue.restoreImage(image.id)
+                },
                 onConfirm = { writeQueue.deleteHiddenImage(wishId, image.id) },
             ),
         )
@@ -83,6 +97,10 @@ class PhotoViewerViewModel @AssistedInject constructor(
 
     fun onImagesPicked(uris: List<Uri>, contentResolver: ContentResolver) {
         if (uris.isEmpty()) return
-        writeQueue.addImages(wishId, uris, contentResolver) { eventChannel.trySend(PhotoViewerEvent.AddFailed) }
+        analyticsRepository.trackEvent(imagesSelectedEvent(ImagesSource.VIEWER, uris.size))
+        writeQueue.addImages(wishId, uris, contentResolver) {
+            analyticsRepository.trackEvent(errorShownEvent(ErrorKind.IMAGE_ADD, ErrorScreen.PHOTO_VIEWER))
+            eventChannel.trySend(PhotoViewerEvent.AddFailed)
+        }
     }
 }

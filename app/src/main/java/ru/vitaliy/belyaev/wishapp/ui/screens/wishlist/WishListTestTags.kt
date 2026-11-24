@@ -7,6 +7,7 @@ object WishListTestTags {
 
     /** Точка на «⋮»: сортировка раздела не по умолчанию. */
     const val SORT_DOT = "wishList.sortDot"
+    const val TAGS_SHEET_CREATE = "wishList.tagsSheetCreate"
 
     /** Такая же точка на пункте «Сортировка» в меню «⋮». */
     const val MENU_SORT_DOT = "wishList.menuSortDot"

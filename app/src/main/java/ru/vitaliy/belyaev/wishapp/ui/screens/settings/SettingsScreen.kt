@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
+import ru.vitaliy.belyaev.wishapp.BuildConfig
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
@@ -71,7 +72,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lastBackupDate by viewModel.lastBackupDate.collectAsStateWithLifecycle()
-    val isLookChoiceAvailable by appViewModel.isUiLookChoiceAvailable.collectAsStateWithLifecycle()
     val shareAppText = stringResource(R.string.share_app_text)
     val reveal = LocalThemeReveal.current
     val isSystemDark = isSystemInDarkTheme()
@@ -82,7 +82,6 @@ fun SettingsScreen(
     SettingsContent(
         state = state,
         lastBackupDate = lastBackupDate,
-        showLookChoice = isLookChoiceAvailable,
         showColorChoice = isWallpaperColorsAvailable(),
         callbacks = object : SettingsCallbacks {
             override fun onBack() = actions.onBack()
@@ -104,6 +103,15 @@ fun SettingsScreen(
                 actions.onBackup()
             }
             override fun onManageTags() = actions.onManageTags()
+            override fun onShowTips() {
+                // Тур идёт по списку: возвращаемся на него, там он и начнётся
+                appViewModel.onShowTipsClicked()
+                actions.onBack()
+            }
+            override fun onDebugRepeatTour() {
+                appViewModel.onDebugRepeatLookTour()
+                actions.onBack()
+            }
             override fun onRate() {
                 viewModel.onRateClicked()
                 context.openGooglePlay()
@@ -124,6 +132,10 @@ internal interface SettingsCallbacks {
     fun onWallpaperColors(useWallpaperColors: Boolean, origin: Offset)
     fun onBackup()
     fun onManageTags()
+    fun onShowTips()
+
+    /** Пункт есть только в отладочной сборке: тур перехода заново, без очистки данных. */
+    fun onDebugRepeatTour()
     fun onRate()
     fun onShareApp()
     fun onAbout()
@@ -140,7 +152,6 @@ internal interface SettingsCallbacks {
 internal fun SettingsContent(
     state: SettingsState?,
     lastBackupDate: LocalDateTime?,
-    showLookChoice: Boolean,
     showColorChoice: Boolean,
     callbacks: SettingsCallbacks,
 ) {
@@ -161,12 +172,10 @@ internal fun SettingsContent(
                 .padding(start = WishAppSpacing.s4, end = WishAppSpacing.s4, top = headerHeight() + WishAppSpacing.s2)
                 .testTag(SettingsTestTags.CONTENT),
         ) {
-            if (showLookChoice) {
-                SectionLabel(stringResource(R.string.look_title), isFirst = true)
-                LookTiles(onClassic = callbacks::onClassicLook)
-            }
+            SectionLabel(stringResource(R.string.look_title), isFirst = true)
+            LookTiles(onClassic = callbacks::onClassicLook)
             if (state != null) {
-                SectionLabel(stringResource(R.string.theme_title), isFirst = !showLookChoice)
+                SectionLabel(stringResource(R.string.theme_title))
                 ThemeSegments(selected = state.theme, onSelect = callbacks::onTheme)
                 if (showColorChoice) {
                     SectionLabel(stringResource(R.string.color_title))
@@ -190,6 +199,18 @@ internal fun SettingsContent(
             }
             SectionLabel(stringResource(R.string.about_app))
             SettingsList {
+                SettingsRow(
+                    icon = R.drawable.ic_ms_help,
+                    title = stringResource(R.string.settings_show_tips),
+                    onClick = callbacks::onShowTips,
+                )
+                if (BuildConfig.DEBUG) {
+                    SettingsRow(
+                        icon = R.drawable.ic_ms_help,
+                        title = stringResource(R.string.debug_repeat_look_tour),
+                        onClick = callbacks::onDebugRepeatTour,
+                    )
+                }
                 SettingsRow(
                     icon = R.drawable.ic_ms_star,
                     title = stringResource(R.string.settings_rate),

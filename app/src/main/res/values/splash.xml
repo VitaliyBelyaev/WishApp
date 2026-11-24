@@ -4,7 +4,8 @@
   известен вид. Ниже Android 12 значок неподвижный, с 12 рисуется анимацией (values-v31).
 -->
 <resources>
-    <color name="splash_background">#AE4719</color>
+    <!-- Середина градиента значка «Среднее»: заставка продолжает значок, с которого запустили -->
+    <color name="splash_background">#B84E21</color>
 
     <style name="WishAppSplash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>

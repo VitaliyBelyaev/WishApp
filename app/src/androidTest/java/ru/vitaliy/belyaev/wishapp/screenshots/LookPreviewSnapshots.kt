@@ -25,6 +25,7 @@ import ru.vitaliy.belyaev.wishapp.BuildConfig
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
 import ru.vitaliy.belyaev.wishapp.shared.data.WishAppSdk
 import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
+import ru.vitaliy.belyaev.wishapp.testing.closeLookTour
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
 import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 
@@ -74,7 +75,9 @@ internal class LookPreviewSnapshots {
             ActivityScenario.launch(AppActivity::class.java).use { scenario ->
                 listOf(UiLook.NEW to "new", UiLook.OLD to "classic").forEach { (look, name) ->
                     scenario.onActivity { activity ->
-                        ViewModelProvider(activity)[AppActivityViewModel::class.java].onUiLookChosen(look)
+                        val appViewModel = ViewModelProvider(activity)[AppActivityViewModel::class.java]
+                        appViewModel.closeLookTour()
+                        appViewModel.onUiLookChosen(look)
                     }
                     rule.waitUntilAtLeastOneExists(
                         hasText(firstWish) or hasContentDescription(firstWish, substring = true),

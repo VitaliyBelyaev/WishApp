@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Фон значка «Спелая»: вертикальный градиент #D2622B → #8A2C0C. Цвета заданы для видимой части
-  адаптивного значка (72 из 108 dp), за её пределами градиент держит крайний цвет.
-  Запасные фоны: «Среднее» #DB7031 → #942C10, «Закат» #EB8A3C → #A62B16.
+  Фон значка «Среднее»: вертикальный градиент #DB7031 → #942C10, выбран 24 ноября 2026. Цвета заданы
+  для видимой части адаптивного значка (72 из 108 dp), за её пределами градиент держит крайний цвет.
+  Другие варианты («Спелая», «Закат») только в дизайн-системе, assets/Icon.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -18,8 +18,8 @@
                 android:startY="18"
                 android:endX="54"
                 android:endY="90"
-                android:startColor="#D2622B"
-                android:endColor="#8A2C0C"
+                android:startColor="#DB7031"
+                android:endColor="#942C10"
                 android:tileMode="clamp" />
         </aapt:attr>
     </path>

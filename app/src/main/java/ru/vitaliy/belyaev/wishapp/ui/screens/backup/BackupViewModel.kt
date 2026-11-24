@@ -31,6 +31,10 @@ import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupInf
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupRefreshInfoClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupRestoreBackupClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupRestoreBackupSucceedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorKind
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorScreen
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.errorShownEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.error.BackupFailureReason
 import ru.vitaliy.belyaev.wishapp.domain.model.error.BackupFromNewerVersionException
 import ru.vitaliy.belyaev.wishapp.domain.model.error.CheckBackupException
@@ -124,6 +128,7 @@ internal class BackupViewModel @Inject constructor(
                 _events.send(BackupEvent.Message(R.string.snack_backup_created))
             }.onFailure { error ->
                 record(UploadNewBackupException(error))
+                analyticsRepository.trackEvent(errorShownEvent(ErrorKind.BACKUP, ErrorScreen.BACKUP))
                 _state.update { it.copy(work = null) }
                 onFailure(
                     reason = error.backupFailureReason(),
@@ -167,10 +172,12 @@ internal class BackupViewModel @Inject constructor(
                 // Не сбой, а ожидаемый случай: данные не тронуты, нужна новая версия приложения
                 if (error is BackupFromNewerVersionException) {
                     Timber.w(error)
+                    analyticsRepository.trackEvent(NewLookEvent("Backup Screen - Restore Rejected Newer"))
                     _events.send(BackupEvent.NewerVersion)
                     return@onFailure
                 }
                 record(RestoreBackupException(error))
+                analyticsRepository.trackEvent(errorShownEvent(ErrorKind.RESTORE, ErrorScreen.BACKUP))
                 onFailure(
                     reason = error.backupFailureReason(),
                     noInternet = R.string.err_backup_restore_net,
@@ -181,9 +188,15 @@ internal class BackupViewModel @Inject constructor(
         }
     }
 
-    fun onSignOutClicked() = leaveAccount { backupAuthRepository.signOut() }
+    fun onSignOutClicked() {
+        analyticsRepository.trackEvent(NewLookEvent("Backup Screen - Sign Out Clicked"))
+        leaveAccount { backupAuthRepository.signOut() }
+    }
 
-    fun onDisconnectClicked() = leaveAccount { backupAuthRepository.disconnectAccount() }
+    fun onDisconnectClicked() {
+        analyticsRepository.trackEvent(NewLookEvent("Backup Screen - Disconnect Clicked"))
+        leaveAccount { backupAuthRepository.disconnectAccount() }
+    }
 
     private fun leaveAccount(action: suspend () -> Unit) {
         if (_state.value.work != null) return
@@ -213,6 +226,7 @@ internal class BackupViewModel @Inject constructor(
         delay(MIN_CHECKING_TIME - checkingShown.elapsedNow())
         result.onSuccess { info -> showInfo(info) }.onFailure { error ->
             record(CheckBackupException(error))
+            analyticsRepository.trackEvent(errorShownEvent(ErrorKind.BACKUP, ErrorScreen.BACKUP))
             val reason = error.backupFailureReason()
             if (reason == BackupFailureReason.NO_ACCESS) {
                 currentBackupInfoHolder.clear()

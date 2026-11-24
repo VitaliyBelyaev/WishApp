@@ -18,6 +18,7 @@ import ru.vitaliy.belyaev.wishapp.domain.CurrentBackupInfoHolder
 import ru.vitaliy.belyaev.wishapp.domain.model.BackupInfo
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.SettingsScreenShowEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.SettingDataBackupClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.SettingRateAppClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.SettingShareAppClickedEvent
@@ -103,6 +104,12 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onWallpaperColorsSelected(useWallpaperColors: Boolean) {
         if (state.value?.useWallpaperColors == useWallpaperColors) return
+        analyticsRepository.trackEvent(
+            NewLookEvent(
+                name = "Settings Screen - Select Color Clicked",
+                params = mapOf("color" to if (useWallpaperColors) "wall" else "brand"),
+            ),
+        )
         launchSafe { dataStoreRepository.updateUseWallpaperColors(useWallpaperColors) }
     }
 

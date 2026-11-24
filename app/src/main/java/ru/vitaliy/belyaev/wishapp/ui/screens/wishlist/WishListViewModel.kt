@@ -1,6 +1,7 @@
 package ru.vitaliy.belyaev.wishapp.ui.screens.wishlist
 
 import android.content.Intent
+import androidx.lifecycle.viewModelScope
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.Collator
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.update
 import ru.vitaliy.belyaev.wishapp.data.repository.datastore.DataStoreRepository
 import ru.vitaliy.belyaev.wishapp.domain.model.DoneSortMode
 import ru.vitaliy.belyaev.wishapp.domain.model.ListLayout
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewTrigger
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ScreenTracking
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishSortMode
@@ -32,7 +35,6 @@ import ru.vitaliy.belyaev.wishapp.ui.core.viewmodel.BaseViewModel
 import ru.vitaliy.belyaev.wishapp.ui.screens.tags.TagDeleteQueue
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenResult
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishWriteQueue
-import ru.vitaliy.belyaev.wishapp.utils.coroutines.DispatcherProvider
 import timber.log.Timber
 
 /** Формат шеринга из меню. */
@@ -77,9 +79,11 @@ class WishListViewModel @Inject constructor(
     private val tagDeleteQueue: TagDeleteQueue,
     private val sharer: WishListSharer,
     private val dataStoreRepository: DataStoreRepository,
-    private val dispatcherProvider: DispatcherProvider,
     private val wishWriteQueue: WishWriteQueue,
+    tracking: ScreenTracking,
 ) : BaseViewModel() {
+
+    private val positiveActions = tracking.positiveActions
 
     private val _uiState = MutableStateFlow(WishListUiState())
     val uiState: StateFlow<WishListUiState> = _uiState.asStateFlow()
@@ -120,41 +124,88 @@ class WishListViewModel @Inject constructor(
     /** Хотелки раздела без поиска и без скрытых: их же отправляет шеринг и по ним считается перенос. */
     private var sectionWishes: List<WishEntity> = emptyList()
 
+    private val tracker = WishListTracker(
+        analytics = tracking.analytics,
+        scope = viewModelScope,
+        state = { uiState.value },
+        sectionSize = { sectionWishes.size },
+        counts = {
+            wishesRepository.getWishesCount(isCompleted = false) to wishesRepository.getWishesCount(isCompleted = true)
+        },
+    )
+
     init {
         launchSafe { observeList() }
     }
 
-    fun onSectionSelected(section: ListSection) {
+    /** Событие экрана, о котором ViewModel иначе не узнала бы: только для аналитики. */
+    fun onUiEvent(event: ListUiEvent) = tracker.onUiEvent(event)
+
+    fun onSectionSelected(section: ListSection, via: TabVia) {
         // Смена раздела в панели закрывает поиск и снимает выбор
+        if (queryFlow.value != null) tracker.onSearchClosed(SearchCloseVia.TAB_SWITCH)
+        tracker.onTabSelected(from = sectionFlow.value, to = section, via = via)
         queryFlow.value = null
-        selectedIdsFlow.value = emptySet()
+        clearSelection()
         commitPendingMoves()
         sectionFlow.value = section
+    }
+
+    fun onTagPicked(pick: TagPick) {
+        tracker.onTagPicked(pick)
+        onSectionSelected(ListSection.Tag(pick.tagId), TabVia.TAGS_SHEET)
+    }
+
+    /** Открыли хотелку из списка. [keyboardOpen]: клавиатура поиска была открыта. */
+    fun onWishOpened(wishId: String, keyboardOpen: Boolean) {
+        val position = uiState.value.cards.indexOfFirst { it.id == wishId }
+        val wish = sectionWishes.firstOrNull { it.id == wishId } ?: return
+        tracker.onWishOpened(wish, position, keyboardOpen)
     }
 
     /** Нажатие в режиме выбора переключает карточку. Сняли последнюю — режим закрывается. */
     fun onWishToggled(wishId: String) {
         selectedIdsFlow.update { ids -> if (wishId in ids) ids - wishId else ids + wishId }
+        if (selectedIdsFlow.value.isEmpty()) tracker.onSelectionCleared()
     }
 
     /** Долгое нажатие без переноса выбирает карточку и открывает режим выбора. */
     fun onWishLongPressed(wishId: String) {
+        if (selectedIdsFlow.value.isEmpty()) tracker.onSelectionStarted(SelectionVia.LONG_PRESS)
         selectedIdsFlow.update { it + wishId }
     }
 
+    /** «Все» в шапке выбора. */
     fun onSelectAllClicked() {
+        selectAll()
+        tracker.onSelectAllClicked(uiState.value.cards.size)
+    }
+
+    /** «Выбрать только часть» в меню «Поделиться»: выбор открывается со всеми отмеченными. */
+    fun onPickPartClicked(via: ShareVia) {
+        tracker.onUiEvent(ListUiEvent.SharePickPartClicked(via))
+        tracker.onSelectionStarted(SelectionVia.PICK_PART)
+        selectAll()
+    }
+
+    private fun selectAll() {
         selectedIdsFlow.value = uiState.value.cards.mapTo(mutableSetOf()) { it.id }
     }
 
-    fun onSelectionCleared() {
+    fun onSelectionCleared() = clearSelection()
+
+    private fun clearSelection() {
         selectedIdsFlow.value = emptySet()
+        tracker.onSelectionCleared()
     }
 
     /**
      * Карточку перенесли на место [toIndex] в разделе. В базу пишутся только пройденные хотелки
      * раздела: в ярлыке это хотелки ярлыка, остальные позиции не трогаются.
      */
-    fun onWishMoved(wishId: String, toIndex: Int) {
+    fun onWishMoved(wishId: String, toIndex: Int) = moveWish(wishId, toIndex, MoveVia.DRAG)
+
+    private fun moveWish(wishId: String, toIndex: Int, via: MoveVia) {
         val wishes = sectionWishes
         val fromIndex = wishes.indexOfFirst { it.id == wishId }
         if (fromIndex < 0 || toIndex !in wishes.indices || fromIndex == toIndex) return
@@ -165,6 +216,7 @@ class WishListViewModel @Inject constructor(
             wishes.subList(toIndex, fromIndex).asReversed().toList()
         }
         movedWishesFlow.value = wishes.withMove(fromIndex, toIndex, passed)
+        tracker.onWishMoved(via)
         launchSafe {
             wishesRepository.swapMovedWishPositionWithPassedWishes(
                 wishId = moved.id,
@@ -177,13 +229,16 @@ class WishListViewModel @Inject constructor(
     /** «Выше» и «Ниже» для TalkBack: перенос на одну карточку. */
     fun onWishMovedBy(wishId: String, step: Int) {
         val index = sectionWishes.indexOfFirst { it.id == wishId }
-        if (index >= 0) onWishMoved(wishId, index + step)
+        if (index >= 0) moveWish(wishId, index + step, MoveVia.ACCESSIBILITY)
     }
 
     fun onBulkActionClicked(action: BulkAction) {
         val ids = selectedIdsFlow.value
         if (ids.isEmpty()) return
-        selectedIdsFlow.value = emptySet()
+        tracker.onBulkAction(action, ids.size)
+        // Массовое «Сбылось» даёт одно действие, сколько бы хотелок ни отметили
+        if (action == BulkAction.CAME_TRUE) launchSafe { positiveActions.record(ReviewTrigger.BULK_CAME_TRUE) }
+        clearSelection()
         startUndoable(action, ids, wish = null, isEmptyWish = false)
     }
 
@@ -201,7 +256,11 @@ class WishListViewModel @Inject constructor(
             when {
                 wish == null -> hiddenIdsFlow.update { it - ids }
                 wish.isEmpty() -> startUndoable(BulkAction.DELETE, ids, wish = null, isEmptyWish = true)
-                result.action != null -> startUndoable(result.action, ids, wish = wish, isEmptyWish = false)
+                result.action != null -> {
+                    tracker.onWishScreenAction(result.action, wish)
+                    if (result.action == BulkAction.CAME_TRUE) positiveActions.record(ReviewTrigger.CAME_TRUE)
+                    startUndoable(result.action, ids, wish = wish, isEmptyWish = false)
+                }
             }
         }
     }
@@ -215,7 +274,10 @@ class WishListViewModel @Inject constructor(
                 WishListEvent.Undoable(
                     action = action,
                     count = ids.size,
-                    onUndo = { undoBulk(pending) },
+                    onUndo = {
+                        tracker.onUndo(action, ids.size, isEmptyWish)
+                        undoBulk(pending)
+                    },
                     onConfirm = { commitBulk(pending) },
                     wish = wish,
                     isEmptyWish = isEmptyWish,
@@ -272,22 +334,29 @@ class WishListViewModel @Inject constructor(
     fun onSearchOpened() {
         if (queryFlow.value == null) {
             queryFlow.value = ""
+            tracker.onSearchOpened()
         }
     }
 
     fun onSearchQueryChanged(query: String) {
         queryFlow.value = query
+        tracker.onSearchQueryChanged(query)
     }
 
-    fun onSearchClosed() {
+    fun onSearchClosed(via: SearchCloseVia) {
+        if (queryFlow.value != null) tracker.onSearchClosed(via)
         queryFlow.value = null
     }
 
     /** Кнопка «В «Сбылось»» в пустом результате: тот же запрос в соседнем разделе. */
     fun onGoToOtherSectionClicked() {
         val query = queryFlow.value
+        val from = sectionFlow.value
+        val to = otherSection(from)
+        tracker.onSearchOtherSectionClicked(to)
+        tracker.onTabSelected(from = from, to = to, via = TabVia.SEARCH_OTHER)
         commitPendingMoves()
-        sectionFlow.value = otherSection(sectionFlow.value)
+        sectionFlow.value = to
         queryFlow.value = query
     }
 
@@ -296,10 +365,12 @@ class WishListViewModel @Inject constructor(
             ListLayout.CARDS -> ListLayout.LIST
             ListLayout.LIST -> ListLayout.CARDS
         }
+        tracker.onLayoutChanged(newLayout)
         launchSafe { dataStoreRepository.updateListLayout(newLayout) }
     }
 
     fun onSortSelected(sort: SectionSort) {
+        tracker.onSortSelected(previous = uiState.value.sort, sort = sort)
         launchSafe {
             when (sort) {
                 is SectionSort.Main -> dataStoreRepository.updateSelectedSortMode(sort.mode)
@@ -313,11 +384,13 @@ class WishListViewModel @Inject constructor(
         val selectedIds = selectedIdsFlow.value
         val wishes = if (selectedIds.isEmpty()) sectionWishes else sectionWishes.filter { it.id in selectedIds }
         val state = uiState.value
+        tracker.onShareClicked(format, wishes, selected = selectedIds.isNotEmpty())
         when (format) {
-            ShareFormat.TEXT -> launchSafe(dispatcherProvider.default()) {
+            ShareFormat.TEXT -> launchSafe {
                 _events.send(WishListEvent.Share(sharer.textIntent(state.section, wishes)))
+                positiveActions.record(ReviewTrigger.SHARE)
             }
-            ShareFormat.PDF, ShareFormat.IMAGE -> launchSafe(dispatcherProvider.default()) {
+            ShareFormat.PDF, ShareFormat.IMAGE -> launchSafe {
                 _preparingShare.value = format
                 val intent = try {
                     if (format == ShareFormat.PDF) {
@@ -330,12 +403,15 @@ class WishListViewModel @Inject constructor(
                 } catch (error: Exception) {
                     Timber.e(error)
                     FirebaseCrashlytics.getInstance().recordException(error)
+                    tracker.onShareFailed(format, wishes, error)
                     _events.send(WishListEvent.ShareFailed(format))
                     return@launchSafe
                 } finally {
                     _preparingShare.value = null
                 }
                 _events.send(WishListEvent.Share(intent))
+                // Картинка карточкой оценку не просит: по решению считаются текст и PDF
+                if (format == ShareFormat.PDF) positiveActions.record(ReviewTrigger.SHARE)
             }
         }
     }
@@ -382,12 +458,11 @@ class WishListViewModel @Inject constructor(
         }.collect { state ->
             // Ярлык удалили, пока он был выбран: возвращаемся в «Хотелки»
             if (state.section is ListSection.Tag && state.selectedTag == null) {
-                sectionFlow.value = ListSection.Wishes
-                queryFlow.value = null
-                selectedIdsFlow.value = emptySet()
+                onSectionSelected(ListSection.Wishes, TabVia.TAG_DELETED)
                 return@collect
             }
             _uiState.value = state
+            tracker.onState(state)
         }
     }
 

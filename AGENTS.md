@@ -143,10 +143,10 @@ TEST_CLASS=ru.vitaliy.belyaev.wishapp.wishlist.WishListScreenTest scripts/run_sm
 ```
 
 Шторка новой хотелки проверяется отдельным классом `NewWishSheetTest`, экран хотелки
-нового вида — `WishScreenTest`, просмотр фото — `PhotoViewerTest`, настройки — `SettingsScreenTest`, управление ярлыками — `TagsManageScreenTest`, резервная копия — `BackupScreenTest`, «О приложении», лицензии и политика — `AboutScreenTest`, все на той же основе `WishListUiTest`. Несколько классов через запятую:
+нового вида — `WishScreenTest`, просмотр фото — `PhotoViewerTest`, настройки — `SettingsScreenTest`, тур и окно сравнения видов — `LookTourTest`, управление ярлыками — `TagsManageScreenTest`, резервная копия — `BackupScreenTest`, «О приложении», лицензии и политика — `AboutScreenTest`, все на той же основе `WishListUiTest`. Несколько классов через запятую:
 
 ```bash
-TEST_CLASS=ru.vitaliy.belyaev.wishapp.wishlist.WishListScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.NewWishSheetTest,ru.vitaliy.belyaev.wishapp.wishlist.WishScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.PhotoViewerTest,ru.vitaliy.belyaev.wishapp.wishlist.SettingsScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.TagsManageScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.BackupScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.AboutScreenTest scripts/run_smoke_test.sh
+TEST_CLASS=ru.vitaliy.belyaev.wishapp.wishlist.WishListScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.NewWishSheetTest,ru.vitaliy.belyaev.wishapp.wishlist.WishScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.PhotoViewerTest,ru.vitaliy.belyaev.wishapp.wishlist.SettingsScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.TagsManageScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.BackupScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.AboutScreenTest,ru.vitaliy.belyaev.wishapp.wishlist.LookTourTest scripts/run_smoke_test.sh
 ```
 
 Smoke-тест на сборке `autotest` (как release, с R8; эмулятор API 26+),
@@ -190,8 +190,9 @@ CI в репозитории **нет** — проверяй вручную.
 ## Важные различия и грабли
 
 - **Идёт редизайн Android.** Прежний вид живёт в `ui/old` и `navigation/old` и не меняется,
-  новые экраны пишутся в `ui` и `navigation` со своей темой `ui/theme`. Вид выбирает флаг
-  `ui_look_mode` и выбор пользователя, в debug новый вид открывается из старых настроек.
+  новые экраны пишутся в `ui` и `navigation` со своей темой `ui/theme`. По умолчанию новый вид,
+  классический — по выбору пользователя в настройках. `SmokeTest` и `ScreenshotsTest` сами включают
+  классический (`openClassicLook`).
 - **iOS на паузе и отсутствует в App Store**; после изменений в `shared` проверяем
   только компиляцию модуля под iOS (правило 10).
 - Изображения, сортировка списка и выбор темы есть **только на Android**.
@@ -202,7 +203,7 @@ CI в репозитории **нет** — проверяй вручную.
 - Тестов мало: несколько юнит-тестов, тесты миграций и правил базы в `shared`,
   `DatabaseRepositoryDeleteTest`, `SmokeTest`, `WishListScreenTest`, `NewWishSheetTest`,
   `WishScreenTest`, `PhotoViewerTest`, `SettingsScreenTest`, `TagsManageScreenTest`, `BackupScreenTest`,
-  `AboutScreenTest`, `RestoreBackupUseCaseTest`, `OpenSourceLicensesTest`, `TapStreakTest`, `LastBackupDateTest`.
+  `AboutScreenTest`, `LookTourTest`, `LookTourRulesTest`, `RestoreBackupUseCaseTest`, `OpenSourceLicensesTest`, `TapStreakTest`, `LastBackupDateTest`.
 - Release на Android подписан тестовым keystore — это не production-подпись.
 - Легаси: `iosApp/WishApp/ui/MainScreen/` не входит в Xcode-таргет.
 - `WishDetailedViewModel` сразу создаёт пустое желание; при выходе пустая запись

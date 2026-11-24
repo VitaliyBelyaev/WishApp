@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.first
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.toPaperTone
+import ru.vitaliy.belyaev.wishapp.ui.core.review.BlockReviewWhile
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
@@ -82,6 +83,7 @@ fun NewWishSheetHost(
     viewModel: NewWishViewModel = hiltViewModel(),
 ) {
     val isOpen by viewModel.isOpen.collectAsStateWithLifecycle()
+    BlockReviewWhile(active = isOpen)
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val resources = LocalResources.current

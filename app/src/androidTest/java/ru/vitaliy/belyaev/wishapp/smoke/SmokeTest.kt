@@ -32,6 +32,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -44,6 +45,7 @@ import ru.vitaliy.belyaev.wishapp.screenshots.wishImageMatcher
 import ru.vitaliy.belyaev.wishapp.shared.data.WishAppSdk
 import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.createEmptyWish
+import ru.vitaliy.belyaev.wishapp.testing.openClassicLook
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
 
 /**
@@ -99,6 +101,10 @@ internal class SmokeTest {
             repository.insertWish(createEmptyWish().copy(title = fillerTitle(number)))
         }
     }
+
+    /** Smoke-тест проходит по прежнему виду, а по умолчанию открывается новый. */
+    @Before
+    fun useClassicLook() = rule.openClassicLook()
 
     @Test
     fun mainFlow() {

@@ -48,6 +48,7 @@ import ru.vitaliy.belyaev.wishapp.screenshots.DemoData
 import ru.vitaliy.belyaev.wishapp.shared.data.WishAppSdk
 import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.createEmptyWish
+import ru.vitaliy.belyaev.wishapp.testing.closeLookTour
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
 import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListTestTags
@@ -118,7 +119,9 @@ internal abstract class WishListUiTest {
     @Before
     fun openNewLookWithDefaultListSettings() {
         rule.runOnUiThread {
-            ViewModelProvider(rule.activity)[AppActivityViewModel::class.java].onUiLookChosen(UiLook.NEW)
+            val appViewModel = ViewModelProvider(rule.activity)[AppActivityViewModel::class.java]
+            appViewModel.closeLookTour()
+            appViewModel.onUiLookChosen(UiLook.NEW)
         }
         waitUntilExists(tab(R.string.nav_tags))
         waitUntilExists(wish(TOP_WISH))

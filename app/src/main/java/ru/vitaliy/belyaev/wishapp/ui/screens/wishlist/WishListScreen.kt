@@ -1,7 +1,9 @@
 package ru.vitaliy.belyaev.wishapp.ui.screens.wishlist
 
 import android.content.res.Resources
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -25,6 +28,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -56,10 +60,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.ListLayout
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTourAnswer
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTourRequest
+import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 import ru.vitaliy.belyaev.wishapp.ui.IncomingShare
 import ru.vitaliy.belyaev.wishapp.ui.components.dock.DockTab
 import ru.vitaliy.belyaev.wishapp.ui.components.dock.FloatingDock
@@ -72,10 +83,12 @@ import ru.vitaliy.belyaev.wishapp.ui.components.wish.WishSelection
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.card.WishCard
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.row.WishRow
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.toPaperTone
+import ru.vitaliy.belyaev.wishapp.ui.core.review.BlockReviewWhile
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
 import ru.vitaliy.belyaev.wishapp.ui.screens.newwish.NewWishOrigin
 import ru.vitaliy.belyaev.wishapp.ui.screens.newwish.NewWishSheetHost
 import ru.vitaliy.belyaev.wishapp.ui.screens.newwish.NewWishViewModel
+import ru.vitaliy.belyaev.wishapp.ui.screens.newwish.QuickAddSource
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.WishScreenResult
 import ru.vitaliy.belyaev.wishapp.ui.screens.wish.label
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
@@ -117,8 +130,17 @@ fun WishListScreen(
     onWishScreenResultHandled: () -> Unit = {},
     viewModel: WishListViewModel = hiltViewModel(),
     newWishViewModel: NewWishViewModel = hiltViewModel(),
+    appViewModel: AppActivityViewModel = hiltViewModel(LocalActivity.current as ComponentActivity),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isNewWishOpen by newWishViewModel.isOpen.collectAsStateWithLifecycle()
+    val lookTourRequest by appViewModel.lookTour.collectAsStateWithLifecycle()
+    val tourReturnMessage = stringResource(R.string.snack_look_old)
+    val lookTour = lookTourRequest?.let { request ->
+        remember(request, appViewModel, tourReturnMessage) {
+            ActiveLookTour(request, appViewModel.lookTourCallbacks(request, tourReturnMessage))
+        }
+    }
     // Хотелки загружены: заставка на холодном старте ждёт этого, см. AppActivity
     ReportDrawnWhen { !state.isLoading }
     val preparingShare by viewModel.preparingShare.collectAsStateWithLifecycle()
@@ -167,6 +189,8 @@ fun WishListScreen(
 
     WishListContent(
         gridStates = gridStates,
+        lookTour = lookTour,
+        isNewWishOpen = isNewWishOpen,
         state = state,
         dockSection = dockSection,
         preparingShare = preparingShare,
@@ -178,6 +202,10 @@ fun WishListScreen(
             newWishViewModel.openShared(tagId, share)
         },
         onSectionSelected = viewModel::onSectionSelected,
+        onTagPicked = viewModel::onTagPicked,
+        onWishOpened = viewModel::onWishOpened,
+        onPickPart = viewModel::onPickPartClicked,
+        onUiEvent = viewModel::onUiEvent,
         onSearchOpened = viewModel::onSearchOpened,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onSearchClosed = viewModel::onSearchClosed,
@@ -199,21 +227,37 @@ fun WishListScreen(
     )
 }
 
+/** События тура в приложение: аналитика, закрытие и возврат прежнего вида. */
+private fun AppActivityViewModel.lookTourCallbacks(request: LookTourRequest, returnMessage: String) =
+    object : LookTourCallbacks {
+        override fun onStarted() = onLookTourStarted(request)
+        override fun onStepShown(step: TourStep, index: Int, viaSkip: Boolean) =
+            onLookTourStepShown(request, step.key, index, step.isReturn, viaSkip)
+        override fun onSkipped(step: TourStep) = onLookTourSkipped(request, step.key)
+        override fun onFinished(answer: LookTourAnswer) = onLookTourFinished(request, answer, returnMessage)
+    }
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun WishListContent(
     gridStates: SectionGridStates,
+    lookTour: ActiveLookTour?,
+    isNewWishOpen: Boolean,
     state: WishListUiState,
     dockSection: ListSection,
     preparingShare: ShareFormat?,
     actions: WishListActions,
-    onAddWish: (contextTagId: String?, title: String?) -> Unit,
+    onAddWish: (contextTagId: String?, title: String?, source: QuickAddSource) -> Unit,
     incomingShare: IncomingShare?,
     onAddShared: (contextTagId: String?, share: IncomingShare) -> Unit,
-    onSectionSelected: (ListSection) -> Unit,
+    onSectionSelected: (ListSection, TabVia) -> Unit,
+    onTagPicked: (TagPick) -> Unit,
+    onWishOpened: (wishId: String, keyboardOpen: Boolean) -> Unit,
+    onPickPart: (ShareVia) -> Unit,
+    onUiEvent: (ListUiEvent) -> Unit,
     onSearchOpened: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
-    onSearchClosed: () -> Unit,
+    onSearchClosed: (SearchCloseVia) -> Unit,
     onGoToOtherSection: () -> Unit,
     onLayoutToggled: () -> Unit,
     onSortSelected: (SectionSort) -> Unit,
@@ -228,12 +272,25 @@ private fun WishListContent(
     // покидает композицию, поэтому [returnedFromManage] берёт флаг, сохранённый до ухода
     var reopenTagsOnReturn by rememberSaveable { mutableStateOf(false) }
     val returnedFromManage = remember { reopenTagsOnReturn }
+    val currentOnUiEvent by rememberUpdatedState(onUiEvent)
     LaunchedEffect(Unit) {
         if (returnedFromManage) {
             reopenTagsOnReturn = false
             openSheet = OpenSheet.TAGS
+            currentOnUiEvent(ListUiEvent.TagsSheetOpened(afterManage = true))
         }
     }
+    // Откуда открыли меню «Поделиться»: для аналитики выбора части и отправки
+    var shareVia by rememberSaveable { mutableStateOf(ShareVia.MENU) }
+    val openShare: (ShareVia) -> Unit = { via ->
+        shareVia = via
+        openSheet = OpenSheet.SHARE
+        onUiEvent(ListUiEvent.ShareMenuOpened(via))
+    }
+    ListVisitTracking(onUiEvent = onUiEvent, isLoaded = !state.isLoading)
+    // Шторки ярлыков и сортировки держат запрос оценки сами, меню «Поделиться» держим здесь
+    BlockReviewWhile(active = openSheet == OpenSheet.SHARE)
+    val tourTargets = remember { TourTargets() }
     val search = state.search
     // Панель новой хотелки растёт из плюса, когда открыта им, иначе из нижнего края
     val newWishOrigin = remember { NewWishOrigin() }
@@ -258,6 +315,8 @@ private fun WishListContent(
         isFiltered = !search?.query.isNullOrEmpty(),
     )
     val topLayout = rememberTopLayout(gridState)
+    ScrollDepthTracking(gridState, onUiEvent)
+    val isKeyboardOpen = WindowInsets.isImeVisible
 
     // Пустой запрос показывает тот же список, что и без поиска, поэтому открытие поиска
     // прокрутку не сбрасывает
@@ -277,9 +336,9 @@ private fun WishListContent(
     // Из «Сбылось» и ярлыка системное «назад» ведёт в «Хотелки», а уже оттуда из приложения.
     // Поиск, шторки и меню объявлены ниже и перехватывают «назад» раньше
     BackHandler(enabled = search == null && state.section != ListSection.Wishes) {
-        onSectionSelected(ListSection.Wishes)
+        onSectionSelected(ListSection.Wishes, TabVia.BACK)
     }
-    BackHandler(enabled = search != null, onBack = onSearchClosed)
+    BackHandler(enabled = search != null) { onSearchClosed(SearchCloseVia.BACK) }
     // Объявлен последним и перехватывает «назад» первым: сначала снимается выбор
     BackHandler(enabled = state.isSelectionMode, onBack = selection::onClear)
 
@@ -323,10 +382,14 @@ private fun WishListContent(
                 section = state.section,
                 contentPadding = contentPadding,
                 onAddClick = {
+                    onUiEvent(ListUiEvent.EmptyActionClicked(EmptyAction.FIRST_WISH))
                     newWishOrigin.bounds = null
-                    onAddWish(state.selectedTag?.id, null)
+                    onAddWish(state.selectedTag?.id, null, QuickAddSource.EMPTY_STATE)
                 },
-                onRestoreClick = actions.onRestore,
+                onRestoreClick = {
+                    onUiEvent(ListUiEvent.EmptyActionClicked(EmptyAction.RESTORE))
+                    actions.onRestore()
+                },
             )
 
             search != null && search.query.isNotBlank() && state.cards.isEmpty() -> Box(Modifier.imePadding()) {
@@ -339,9 +402,10 @@ private fun WishListContent(
                     onGoToOtherSection = onGoToOtherSection,
                     onCreateClick = {
                         val title = search.query.trim()
-                        onSearchClosed()
+                        onUiEvent(ListUiEvent.SearchCreateClicked)
+                        onSearchClosed(SearchCloseVia.CREATE)
                         newWishOrigin.bounds = null
-                        onAddWish(state.selectedTag?.id, title)
+                        onAddWish(state.selectedTag?.id, title, QuickAddSource.SEARCH)
                     },
                 )
             }
@@ -351,8 +415,12 @@ private fun WishListContent(
                     state = state,
                     gridState = gridState,
                     contentPadding = contentPadding,
-                    onWishClick = actions.onWishClick,
+                    onWishClick = { wishId ->
+                        onWishOpened(wishId, isKeyboardOpen)
+                        actions.onWishClick(wishId)
+                    },
                     selection = selection,
+                    tourTargets = tourTargets,
                 )
             }
         }
@@ -374,7 +442,7 @@ private fun WishListContent(
                     else -> stringResource(R.string.search_in, sectionTitle)
                 },
                 onQueryChange = onSearchQueryChanged,
-                onClose = onSearchClosed,
+                onClose = { onSearchClosed(SearchCloseVia.ARROW) },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         } else {
@@ -390,10 +458,17 @@ private fun WishListContent(
                 layoutLabel = stringResource(if (isCards) R.string.menu_show_list else R.string.menu_show_cards)
                     .takeIf { hasContent },
                 layoutIcon = if (isCards) R.drawable.ic_ms_view_agenda else R.drawable.ic_ms_grid_view,
-                onShare = { openSheet = OpenSheet.SHARE },
-                onSort = { openSheet = OpenSheet.SORT },
+                onShare = { openShare(ShareVia.MENU) },
+                onSort = {
+                    openSheet = OpenSheet.SORT
+                    onUiEvent(ListUiEvent.SortSheetOpened)
+                },
                 onToggleLayout = onLayoutToggled,
-                onSettings = actions.onSettings,
+                onSettings = {
+                    onUiEvent(ListUiEvent.SettingsClicked)
+                    actions.onSettings()
+                },
+                onOpened = { onUiEvent(ListUiEvent.MenuOpened(sortDotShown = hasContent && !state.sort.isDefault)) },
             )
             WishListHeader(
                 title = sectionTitle,
@@ -402,8 +477,9 @@ private fun WishListContent(
                 showShareIcon = showShareIcon,
                 menu = menu,
                 onSearchClick = onSearchOpened,
-                onShareClick = { openSheet = OpenSheet.SHARE },
+                onShareClick = { openShare(ShareVia.HEADER_ICON) },
                 modifier = Modifier.align(Alignment.TopCenter),
+                tourTargets = tourTargets,
             )
         }
 
@@ -440,7 +516,7 @@ private fun WishListContent(
                             actions.onCameTrue()
                         }
                     },
-                    onShare = { openSheet = OpenSheet.SHARE },
+                    onShare = { openShare(ShareVia.SELECTION_DOCK) },
                     onDelete = { selection.onBulkAction(BulkAction.DELETE) },
                     modifier = dockModifier,
                 )
@@ -462,25 +538,30 @@ private fun WishListContent(
                     if (dockSection == ListSection.Wishes) {
                         scope.launch { gridState.scrollToTopSmoothly(topLayout) }
                     } else {
-                        onSectionSelected(ListSection.Wishes)
+                        onSectionSelected(ListSection.Wishes, TabVia.DOCK)
                     }
                 },
                 onDoneClick = {
                     if (dockSection == ListSection.Done) {
                         scope.launch { gridState.scrollToTopSmoothly(topLayout) }
                     } else {
-                        onSectionSelected(ListSection.Done)
+                        onSectionSelected(ListSection.Done, TabVia.DOCK)
                     }
                 },
-                onTagsClick = { openSheet = OpenSheet.TAGS },
+                onTagsClick = {
+                    openSheet = OpenSheet.TAGS
+                    onUiEvent(ListUiEvent.TagsSheetOpened(afterManage = false))
+                },
                 onAddClick = {
                     newWishOrigin.bounds = addButtonBounds
-                    onAddWish(state.selectedTag?.id, null)
+                    onAddWish(state.selectedTag?.id, null, QuickAddSource.PLUS)
                 },
                 modifier = dockModifier,
+                tagsTabModifier = Modifier.tourTarget(tourTargets, TourTarget.TAGS),
                 // Пока панель на месте плюса, сам плюс не виден: панель и есть поднявшийся плюс
                 addButtonModifier = Modifier
                     .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
+                    .tourTarget(tourTargets, TourTarget.ADD)
                     .graphicsLayer { alpha = if (newWishOrigin.isLifted) 0f else 1f },
             )
         }
@@ -512,29 +593,49 @@ private fun WishListContent(
             onPickPart = if (!state.isSelectionMode && state.cards.size >= MIN_CARDS_TO_PICK_PART) {
                 {
                     openSheet = OpenSheet.NONE
-                    selection.onSelectAll()
+                    onPickPart(shareVia)
                 }
             } else {
                 null
             },
             onDismiss = { if (preparingShare == null) openSheet = OpenSheet.NONE },
         )
+
+        // Тур начинается на спокойном списке: без поиска, выбора, шторок и панели новой хотелки
+        val canStartTour = !state.isLoading && search == null && !state.isSelectionMode &&
+            openSheet == OpenSheet.NONE && !isNewWishOpen
+        if (lookTour != null) {
+            var isTourStarted by remember(lookTour.request) { mutableStateOf(false) }
+            LaunchedEffect(lookTour.request, canStartTour) {
+                if (canStartTour && !isTourStarted) {
+                    // Даём списку встать на место: тур показывает на карточку и кнопки
+                    delay(TOUR_START_DELAY_MILLIS)
+                    isTourStarted = true
+                }
+            }
+            if (isTourStarted) LookTourOverlay(lookTour.request, tourTargets, lookTour.callbacks)
+        }
     }
 
     when (openSheet) {
         OpenSheet.TAGS -> TagsSheet(
             tags = state.tags,
             selectedTagId = state.selectedTag?.id,
-            onTagClick = { tagId ->
+            onTagClick = { pick ->
                 openSheet = OpenSheet.NONE
-                onSectionSelected(ListSection.Tag(tagId))
+                onTagPicked(pick)
             },
             onManageClick = {
+                onUiEvent(ListUiEvent.TagsManageClicked)
                 openSheet = OpenSheet.NONE
                 reopenTagsOnReturn = true
                 actions.onManageTags()
             },
-            onDismiss = { openSheet = OpenSheet.NONE },
+            onDismiss = { hadQuery ->
+                onUiEvent(ListUiEvent.TagsSheetClosed(hadQuery))
+                openSheet = OpenSheet.NONE
+            },
+            onQuerySettled = { length, results -> onUiEvent(ListUiEvent.TagsQuerySettled(length, results)) },
         )
 
         OpenSheet.SORT -> SortSheet(
@@ -564,6 +665,7 @@ private fun WishGrid(
     contentPadding: PaddingValues,
     onWishClick: (String) -> Unit,
     selection: SelectionCallbacks,
+    tourTargets: TourTargets,
 ) {
     val isCards = state.layout == ListLayout.CARDS
     val dragState = remember { GridDragState() }
@@ -592,16 +694,19 @@ private fun WishGrid(
     ) {
         itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
             ReorderableItem(state = reorderState, key = card.id, enabled = state.canReorder) { isDragging ->
-                WishGridItem(
-                    card = card,
-                    position = GridPosition(index, cards.size),
-                    isDragging = isDragging,
-                    state = state,
-                    dragState = dragState,
-                    currentCards = { currentCards },
-                    onWishClick = onWishClick,
-                    selection = selection,
-                )
+                // Тур показывает перенос на первой карточке
+                Box(modifier = if (index == 0) Modifier.tourTarget(tourTargets, TourTarget.CARD) else Modifier) {
+                    WishGridItem(
+                        card = card,
+                        position = GridPosition(index, cards.size),
+                        isDragging = isDragging,
+                        state = state,
+                        dragState = dragState,
+                        currentCards = { currentCards },
+                        onWishClick = onWishClick,
+                        selection = selection,
+                    )
+                }
             }
         }
     }
@@ -846,3 +951,32 @@ private fun WishListEvent.Undoable.text(resources: Resources): String = when {
         count,
     )
 }
+
+/** Экран открылся и ушёл: начало и конец визита для аналитики. Уход — и в фон, и на другой экран. */
+@Composable
+private fun ListVisitTracking(onUiEvent: (ListUiEvent) -> Unit, isLoaded: Boolean) {
+    val currentOnUiEvent by rememberUpdatedState(onUiEvent)
+    LaunchedEffect(isLoaded) {
+        if (isLoaded) currentOnUiEvent(ListUiEvent.Shown)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { currentOnUiEvent(ListUiEvent.Left) }
+    DisposableEffect(Unit) {
+        onDispose { currentOnUiEvent(ListUiEvent.Left) }
+    }
+}
+
+/** Самая дальняя видимая карточка, пока раздел прокручен от начала: итог уходит в конце визита. */
+@Composable
+private fun ScrollDepthTracking(gridState: LazyStaggeredGridState, onUiEvent: (ListUiEvent) -> Unit) {
+    val currentOnUiEvent by rememberUpdatedState(onUiEvent)
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val isScrolled = gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
+            if (isScrolled) gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 else -1
+        }
+            .distinctUntilChanged()
+            .collect { index -> if (index >= 0) currentOnUiEvent(ListUiEvent.Scrolled(index)) }
+    }
+}
+
+private const val TOUR_START_DELAY_MILLIS = 500L

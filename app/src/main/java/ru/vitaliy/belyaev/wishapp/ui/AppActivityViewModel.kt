@@ -8,6 +8,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,27 +18,38 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.withContext
-import ru.vitaliy.belyaev.wishapp.BuildConfig
+import kotlinx.coroutines.flow.update
 import ru.vitaliy.belyaev.wishapp.data.repository.datastore.DataStoreRepository
+import ru.vitaliy.belyaev.wishapp.domain.model.LookChangeSource
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTour
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTourAnswer
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTourRequest
+import ru.vitaliy.belyaev.wishapp.domain.model.LookTourTrigger
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
-import ru.vitaliy.belyaev.wishapp.domain.model.UiLookMode
+import ru.vitaliy.belyaev.wishapp.domain.model.UserKind
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.InAppUpdateDownloadedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.InAppUpdateRestartClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.InAppUpdateRestartDismissedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishCreatedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishDetailedChangeWishCompletenessClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishImagesViewerDeleteImageConfirmedEvent
-import ru.vitaliy.belyaev.wishapp.domain.model.isUiLookChoiceAvailable
+import ru.vitaliy.belyaev.wishapp.domain.model.autoLookTour
 import ru.vitaliy.belyaev.wishapp.domain.model.resolveUiLook
 import ru.vitaliy.belyaev.wishapp.domain.model.storedValue
 import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
-import ru.vitaliy.belyaev.wishapp.domain.repository.RemoteConfigRepository
+import ru.vitaliy.belyaev.wishapp.domain.use_case.AnalyticsSettings
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewRequest
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewTrigger
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ScreenTracking
 import ru.vitaliy.belyaev.wishapp.domain.use_case.UpdateAnalyticsUserPropertiesUseCase
+import ru.vitaliy.belyaev.wishapp.domain.use_case.isReviewRequestDue
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.isEmpty
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.ImagesRepository
@@ -55,14 +67,30 @@ class AppActivityViewModel @Inject constructor(
     private val wishesRepository: WishesRepository,
     private val dataStoreRepository: DataStoreRepository,
     private val imagesRepository: ImagesRepository,
-    private val analyticsRepository: AnalyticsRepository,
+    tracking: ScreenTracking,
     private val dispatcherProvider: DispatcherProvider,
     private val updateAnalyticsUserProperties: UpdateAnalyticsUserPropertiesUseCase,
-    remoteConfigRepository: RemoteConfigRepository,
 ) : BaseViewModel() {
 
-    private val _requestReviewFlow: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 13)
-    val requestReviewFlow: SharedFlow<Unit> = _requestReviewFlow.asSharedFlow()
+    private val analyticsRepository: AnalyticsRepository = tracking.analytics
+    private val positiveActions = tracking.positiveActions
+
+    // Запрос оценки с действием, после которого он понадобился: оно уходит параметром события
+    private val _requestReviewFlow: MutableSharedFlow<ReviewRequest> = MutableSharedFlow(extraBufferCapacity = 13)
+    val requestReviewFlow: SharedFlow<ReviewRequest> = _requestReviewFlow.asSharedFlow()
+
+    // Что сейчас мешает запросу оценки: открытая шторка, снэкбар с отменой. Тур мешает сам, см. lookTour
+    private val reviewBlockers = MutableStateFlow<Set<String>>(emptySet())
+
+    // Тур из «Показать подсказки» и закрытый в этом запуске: закрытие пишется в DataStore не сразу,
+    // и без флага тур открылся бы снова, пока запись не дошла
+    private val requestedTour = MutableStateFlow<LookTourRequest?>(null)
+    private val isTourClosed = MutableStateFlow(false)
+
+    private val _lookTour = MutableStateFlow<LookTourRequest?>(null)
+
+    /** Тур, который сейчас показывает список нового вида, или `null`. */
+    val lookTour: StateFlow<LookTourRequest?> = _lookTour
 
     private val _selectedTheme: MutableStateFlow<Theme> = MutableStateFlow(Theme.SYSTEM)
     val selectedTheme: StateFlow<Theme> = _selectedTheme
@@ -74,11 +102,6 @@ class AppActivityViewModel @Inject constructor(
 
     /** Вид приложения, `null` пока не прочитан выбор пользователя: на это время держим сплэш. */
     val uiLook: StateFlow<UiLook?> = _uiLook
-
-    private val _isUiLookChoiceAvailable = MutableStateFlow(false)
-
-    /** Есть ли в настройках нового вида выбор вида: см. [isUiLookChoiceAvailable]. */
-    val isUiLookChoiceAvailable: StateFlow<Boolean> = _isUiLookChoiceAvailable
 
     private val _useWallpaperColors: MutableStateFlow<Boolean?> = MutableStateFlow(null)
 
@@ -113,31 +136,10 @@ class AppActivityViewModel @Inject constructor(
 
     init {
         launchSafe {
-            // Режим читается один раз за жизнь ViewModel: новое значение из Remote Config применяется
-            // со следующего запуска, чтобы интерфейс не менялся на глазах. Чтение может ждать диск
             try {
-                val uiLookMode: UiLookMode = withContext(dispatcherProvider.io()) {
-                    val activated = runCatching { remoteConfigRepository.activatedUiLookMode() }
-                        .onFailure { FirebaseCrashlytics.getInstance().recordException(it) }
-                        .getOrDefault(UiLookMode.OLD_ONLY)
-                    remoteConfigRepository.fetchForNextLaunch()
-                    activated
-                }
-                _isUiLookChoiceAvailable.value = isUiLookChoiceAvailable(
-                    mode = uiLookMode,
-                    allowChoiceInOldOnly = BuildConfig.DEBUG,
-                    isNewLookReleased = IS_NEW_LOOK_RELEASED,
-                )
-                // Выбор пользователя меняет вид сразу: это его действие, а не флаг
+                // Выбор пользователя меняет вид сразу
                 dataStoreRepository.uiLookChoiceFlow
-                    .map { choice ->
-                        resolveUiLook(
-                            mode = uiLookMode,
-                            userChoice = choice,
-                            allowChoiceInOldOnly = BuildConfig.DEBUG,
-                            isNewLookReleased = IS_NEW_LOOK_RELEASED,
-                        )
-                    }
+                    .map(::resolveUiLook)
                     .distinctUntilChanged()
                     .collect {
                         FirebaseCrashlytics.getInstance().setCustomKey(CRASHLYTICS_KEY_UI_LOOK, it.storedValue)
@@ -166,33 +168,66 @@ class AppActivityViewModel @Inject constructor(
         }
 
         launchSafe(dispatcherProvider.io()) {
+            // Вид ждём: свойства без него записали бы ui_look по умолчанию поверх настоящего
             combine(
                 dataStoreRepository.selectedThemeFlow,
                 dataStoreRepository.isBackupWasCreated,
-            ) { theme, isBackupCreated -> theme to isBackupCreated }
+                dataStoreRepository.useWallpaperColorsFlow,
+                dataStoreRepository.listLayoutFlow,
+                combine(_uiLook.filterNotNull(), dataStoreRepository.userKindFlow, ::Pair),
+            ) { theme, isBackupCreated, useWallpaperColors, listLayout, (look, userKind) ->
+                AnalyticsSettings(
+                    theme = theme,
+                    isBackupCreated = isBackupCreated,
+                    uiLook = look,
+                    useWallpaperColors = useWallpaperColors,
+                    listLayout = listLayout,
+                    userKind = userKind,
+                )
+            }
                 .distinctUntilChanged()
-                .collectLatest { (theme, isBackupCreated) ->
-                    updateAnalyticsUserProperties(theme, isBackupCreated)
+                .collectLatest { updateAnalyticsUserProperties(it) }
+        }
+
+        launchSafe {
+            // Запрос ждёт, пока закроются шторки, тур и снэкбар с отменой, и ещё немного после:
+            // окно Google Play поверх только что закрытой шторки выглядит случайным
+            combine(
+                dataStoreRepository.positiveActionsCountFlow,
+                dataStoreRepository.reviewRequestShownCountFlow,
+                reviewBlockers,
+                _lookTour,
+            ) { positiveActionsCount, shownAt, blockers, tour ->
+                positiveActionsCount.takeIf { isReviewRequestDue(it, shownAt) && blockers.isEmpty() && tour == null }
+            }
+                .distinctUntilChanged()
+                .collectLatest { positiveActionsCount ->
+                    if (positiveActionsCount == null) return@collectLatest
+                    delay(REVIEW_REQUEST_DELAY_MILLIS)
+                    _requestReviewFlow.emit(ReviewRequest(positiveActions.lastTrigger, positiveActionsCount))
+                    dataStoreRepository.updateReviewRequestShownCount(positiveActionsCount)
                 }
         }
 
         launchSafe {
             combine(
-                dataStoreRepository.positiveActionsCountFlow,
-                dataStoreRepository.reviewRequestShownCountFlow,
-            ) { positiveActionsCount, reviewRequestShownCount ->
-                val needShowReviewRequest = positiveActionsCount != 0 &&
-                    reviewRequestShownCount != positiveActionsCount &&
-                    positiveActionsCount % 5 == 0
-                needShowReviewRequest to positiveActionsCount
-            }
-                .distinctUntilChanged()
-                .collect { (needShowReviewRequest, positiveActionsCount) ->
-                    if (needShowReviewRequest) {
-                        dataStoreRepository.updateReviewRequestShownCount(positiveActionsCount)
-                        _requestReviewFlow.emit(Unit)
+                _uiLook,
+                dataStoreRepository.isLookTourDoneFlow,
+                dataStoreRepository.userKindFlow,
+                requestedTour,
+                isTourClosed,
+            ) { look, isDone, kind, requested, isClosed ->
+                when {
+                    look != UiLook.NEW || isClosed -> null
+                    requested != null -> requested
+                    isDone -> null
+                    else -> UserKind.fromValue(kind)?.let {
+                        LookTourRequest(autoLookTour(it), LookTourTrigger.AUTO)
                     }
                 }
+            }
+                .distinctUntilChanged()
+                .collect { _lookTour.value = it }
         }
     }
 
@@ -217,7 +252,7 @@ class AppActivityViewModel @Inject constructor(
                         tagsCount = wish.tags.size,
                     ),
                 )
-                dataStoreRepository.incrementPositiveActionsCount()
+                positiveActions.record(ReviewTrigger.WISH_CREATED)
             }
         }
     }
@@ -253,7 +288,7 @@ class AppActivityViewModel @Inject constructor(
         launchSafe {
             wishesRepository.updateWishIsCompleted(!oldIsCompleted, wishId)
             if (!oldIsCompleted) {
-                dataStoreRepository.incrementPositiveActionsCount()
+                positiveActions.record(ReviewTrigger.CAME_TRUE)
             }
         }
     }
@@ -318,18 +353,132 @@ class AppActivityViewModel @Inject constructor(
         }
     }
 
-    fun onUiLookChosen(uiLook: UiLook) {
+    /** Пользователь выбрал вид: в настройках, в туре или в окне сравнения старых настроек. */
+    fun onUiLookChosen(uiLook: UiLook, source: LookChangeSource = LookChangeSource.SETTINGS) {
+        val from = _uiLook.value
+        if (from != null && from != uiLook) {
+            analyticsRepository.trackEvent(
+                NewLookEvent(
+                    name = "Look Changed",
+                    params = mapOf("from" to from.storedValue, "to" to uiLook.storedValue, "source" to source.value),
+                ),
+            )
+        }
         launchSafe { dataStoreRepository.updateUiLookChoice(uiLook) }
     }
 
-    private companion object {
-        /**
-         * Пока новый вид не готов, релизная сборка показывает прежний при любом значении флага:
-         * случайно включённый `choice` не откроет пользователям недоделанный экран.
-         * Включить вместе с готовым новым видом, этап 2.7.
-         */
-        const val IS_NEW_LOOK_RELEASED = false
+    /**
+     * Активити сообщает, ставили ли приложение поверх старой версии. Признак пишется один раз, при
+     * первом запуске, и больше не меняется: по нему выбирается тур.
+     */
+    fun onInstallInfo(isInstalledOverOldVersion: Boolean) {
+        launchSafe { dataStoreRepository.setUserKindIfAbsent(UserKind.fromInstall(isInstalledOverOldVersion).value) }
+    }
 
+    /** Шторка, тур или снэкбар с отменой открылись ([blocked]) или закрылись: запрос оценки их ждёт. */
+    fun setReviewBlocked(key: String, blocked: Boolean) {
+        reviewBlockers.update { if (blocked) it + key else it - key }
+    }
+
+    /** Окно сравнения видов из старых настроек. */
+    fun onCompareSheetOpened() {
+        analyticsRepository.trackEvent(NewLookEvent("Compare Sheet - Opened"))
+    }
+
+    /** Окно сравнения закрыли без перехода: кнопкой «Пока оставить как есть» или смахнули. */
+    fun onCompareSheetClosed(byButton: Boolean) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(name = "Compare Sheet - Closed", params = mapOf("via" to if (byButton) "keep" else "dismiss")),
+        )
+    }
+
+    /**
+     * Только для отладки: тур снова покажется сам, как при первом открытии нового вида. `user_kind`
+     * не сбрасывается, в отладочной сборке это почти всегда `updated`, то есть тур обновления.
+     */
+    fun onDebugRepeatLookTour() {
+        isTourClosed.value = false
+        requestedTour.value = null
+        launchSafe { dataStoreRepository.updateLookTourDone(false) }
+    }
+
+    /** «Показать подсказки» в настройках: тур для новой установки, сколько бы раз его ни видели. */
+    fun onShowTipsClicked() {
+        analyticsRepository.trackEvent(NewLookEvent("Settings Screen - Show Tips Clicked"))
+        isTourClosed.value = false
+        requestedTour.value = LookTourRequest(LookTour.NEW_INSTALL, LookTourTrigger.SETTINGS)
+    }
+
+    fun onLookTourStarted(request: LookTourRequest) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(
+                name = "Look Tour - Started",
+                params = mapOf("tour" to request.tour.value, "trigger" to request.trigger.value),
+            ),
+        )
+    }
+
+    /** Показан шаг тура. [viaSkip] — к шагу про возврат пришли «Пропустить», а не «Дальше». */
+    fun onLookTourStepShown(
+        request: LookTourRequest,
+        step: String,
+        index: Int,
+        isReturnStep: Boolean,
+        viaSkip: Boolean,
+    ) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(
+                name = "Look Tour - Step Shown",
+                params = mapOf("tour" to request.tour.value, "step" to step, "index" to index),
+            ),
+        )
+        if (isReturnStep) {
+            analyticsRepository.trackEvent(
+                NewLookEvent(
+                    name = "Look Tour - Return Step Shown",
+                    params = mapOf("via" to if (viaSkip) "skip" else "next"),
+                ),
+            )
+        }
+    }
+
+    fun onLookTourSkipped(request: LookTourRequest, step: String) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(name = "Look Tour - Skipped", params = mapOf("tour" to request.tour.value, "step" to step)),
+        )
+    }
+
+    /**
+     * Тур закончился. Сам он больше не откроется. «Вернуть прежний» сразу переключает вид, а
+     * [returnMessage] показывает уже прежний вид.
+     */
+    fun onLookTourFinished(request: LookTourRequest, answer: LookTourAnswer, returnMessage: String) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(
+                name = "Look Tour - Finished",
+                params = mapOf("tour" to request.tour.value, "answer" to answer.value),
+            ),
+        )
+        isTourClosed.value = true
+        requestedTour.value = null
+        launchSafe { dataStoreRepository.updateLookTourDone(true) }
+        if (answer == LookTourAnswer.RETURN) {
+            onUiLookChosen(UiLook.OLD, LookChangeSource.TOUR)
+            // Сообщение ловит снэкбар того вида, что на экране. Ждём прежний вид и его список:
+            // иначе сообщение заберёт уходящий новый вид, и его никто не увидит
+            launchSafe {
+                _uiLook.first { it == UiLook.OLD }
+                delay(LOOK_SWITCH_SETTLE_MILLIS)
+                showSnackMessageOnMain(returnMessage)
+            }
+        }
+    }
+
+    private companion object {
         const val CRASHLYTICS_KEY_UI_LOOK = "ui_look"
+
+        const val REVIEW_REQUEST_DELAY_MILLIS = 800L
+
+        const val LOOK_SWITCH_SETTLE_MILLIS = 500L
     }
 }

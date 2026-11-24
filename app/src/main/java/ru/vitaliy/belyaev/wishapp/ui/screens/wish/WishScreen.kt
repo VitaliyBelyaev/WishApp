@@ -195,7 +195,9 @@ private fun WishContent(
         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
     val openLink: (String) -> Unit = { link ->
-        if (!context.openLink(link)) onShowMessage(AppSnackMessage(resources.getString(R.string.link_open_failed)))
+        val opened = context.openLink(link)
+        editor.onLinkOpened(opened)
+        if (!opened) onShowMessage(AppSnackMessage(resources.getString(R.string.link_open_failed)))
     }
 
     BoxWithConstraints(

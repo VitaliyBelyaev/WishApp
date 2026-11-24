@@ -19,6 +19,8 @@ import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.EditTagsT
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoAction
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoClickedEvent
 import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
+import ru.vitaliy.belyaev.wishapp.domain.use_case.PositiveActionRecorder
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewTrigger
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagColor
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagWithWishCount
@@ -45,6 +47,7 @@ class TagsManageViewModel @Inject constructor(
     private val tagsRepository: TagsRepository,
     private val tagDeleteQueue: TagDeleteQueue,
     private val analyticsRepository: AnalyticsRepository,
+    private val positiveActions: PositiveActionRecorder,
 ) : BaseViewModel() {
 
     /** `null`, пока ярлыки не прочитаны. */
@@ -93,7 +96,10 @@ class TagsManageViewModel @Inject constructor(
         val newTitle = title.trim()
         if (newTitle.isEmpty()) return
         analyticsRepository.trackEvent(EditTagsTagCreatedEvent)
-        launchSafe { tagDeleteQueue.undo(tagsRepository.insertTag(newTitle)) }
+        launchSafe {
+            positiveActions.record(ReviewTrigger.TAG_CREATED)
+            tagDeleteQueue.undo(tagsRepository.insertTag(newTitle))
+        }
     }
 
     fun onDelete(tag: TagEntity) {

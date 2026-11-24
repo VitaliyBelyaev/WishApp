@@ -161,6 +161,8 @@
     <string name="tags_find">Find a label</string>
     <string name="tags_manage">Manage</string>
     <string name="tags_not_found">No such label</string>
+    <string name="tags_sheet_empty_title">No labels yet</string>
+    <string name="tags_sheet_empty_text">Labels group your wishes: gifts, home, trips. Create the first one</string>
     <string name="empty_main_title">What do you wish for?</string>
     <string name="empty_main_text">Write a name or paste a product link</string>
     <string name="empty_main_action">First wish</string>
@@ -281,6 +283,7 @@
     <string name="look_hint">Your wishes and labels stay the same, switch whenever you like</string>
     <string name="backup_title">Backup</string>
     <string name="color_wallpaper_sub" translatable="false">Material You</string>
+    <string name="debug_repeat_look_tour" translatable="false">Тур перехода заново (debug)</string>
     <string name="tags_manage_hint">Tap a name to rename it, tap the circle to change the color. Wishes stay when a label is deleted.</string>
     <string name="tags_manage_empty">No labels yet. Type a name in the search to create the first one.</string>
     <string name="tag_new_name">New name</string>
@@ -347,4 +350,42 @@
     <string name="settings_docs">Documents</string>
     <string name="policy_failed_title">The policy didn’t open</string>
     <string name="policy_failed_text">No internet. Check your connection and retry</string>
+    <!-- Переход: окно сравнения из старых настроек и тур (редизайн 2.12). Переводы — черновик -->
+    <string name="look_dialog_title">New Wishapp look</string>
+    <string name="look_dialog_text">More photos and fewer buttons. Drag to compare</string>
+    <string name="look_before">Before</string>
+    <string name="look_after">After</string>
+    <string name="look_try">Try the new look</string>
+    <string name="look_keep">Keep it as is for now</string>
+    <string name="look_footnote">Your wishes stay safe. You can switch back in settings</string>
+    <string name="snack_look_old">Previous look is back. You can turn on the new one in settings</string>
+    <string name="snack_look_where">You can turn it on in settings, under “App look”</string>
+    <string name="tour_more_title">Sorting is here</string>
+    <string name="tour_more_text">It’s in this menu: by date or alphabetically. List view, Share and settings are here too</string>
+    <string name="tour_find_title">Search is here</string>
+    <string name="tour_find_text">Finds a wish by its title and comment</string>
+    <string name="tour_add_title">Adding is easier now</string>
+    <string name="tour_add_text">A new wish opens in a short sheet, and a link pastes with one tap</string>
+    <string name="tour_tags_title">Labels now have colors</string>
+    <string name="tour_tags_text">A card takes the color of its label. Choose a label here and the screen takes its color</string>
+    <string name="tour_move_title">Reorder right away</string>
+    <string name="tour_move_text">No special mode: press and hold a card, then drag. Release in place to select it</string>
+    <string name="tour_look_title">You can bring back the previous look</string>
+    <string name="tour_look_text">Now or later: “⋮”, then “Settings”</string>
+    <string name="tour_back">Bring it back</string>
+    <string name="tour_keep">Keep the new one</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_got_it">Got it</string>
+    <string name="tip_plus_text">A title, a link or a photo: any one is enough</string>
+    <string name="tip_move_title">Drag to reorder</string>
+    <string name="tip_move_text">Press and hold a card, then drag. Release in place to select it</string>
+    <string name="tip_more_title">Everything else is in this menu</string>
+    <string name="tip_more_text">Sorting, list view, Share and settings</string>
+    <string name="tip_tags_title">Wishes by label</string>
+    <string name="tip_tags_text">Choose a label: only its wishes stay, and the screen takes its color</string>
+    <string name="tip_save_title">Everything saves itself</string>
+    <string name="tip_save_text">Just type, there’s no save button</string>
+    <string name="tour_counter">%1$d of %2$d</string>
+    <string name="look_badge_new">New</string>
 </resources>

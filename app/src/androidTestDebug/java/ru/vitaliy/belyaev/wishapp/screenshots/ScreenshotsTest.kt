@@ -78,6 +78,7 @@ import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.data.repository.DatabaseRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.WishesRepository
 import ru.vitaliy.belyaev.wishapp.shared.utils.PrivacyPolicy
+import ru.vitaliy.belyaev.wishapp.testing.openClassicLook
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
 import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 import ru.vitaliy.belyaev.wishapp.ui.old.screens.backup.BackupScreen
@@ -137,6 +138,10 @@ internal class ScreenshotsTest {
 
     private val repository: DatabaseRepository
         get() = rule.activity.wishAppSdk.getDatabaseRepository()
+
+    /** Снимки для магазина пока из прежнего вида, а по умолчанию открывается новый. */
+    @Before
+    fun useClassicLook() = rule.openClassicLook()
 
     /** Клавиатура показывает буфер обмена, который эмулятор получает с компьютера. */
     @Before

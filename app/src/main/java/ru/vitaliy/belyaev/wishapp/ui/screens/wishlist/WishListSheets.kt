@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +43,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,10 +65,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.domain.model.DoneSortMode
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishSortMode
 import ru.vitaliy.belyaev.wishapp.ui.components.wish.toPaperTone
+import ru.vitaliy.belyaev.wishapp.ui.core.review.BlockReviewWhile
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
 import ru.vitaliy.belyaev.wishapp.ui.theme.body
@@ -96,6 +100,7 @@ internal fun WishSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
     // Статус-бар берём из окна экрана: в окне шторки отступы приходят не в первом кадре,
     // и шторка на миг заезжала под статус-бар
     val statusBar = with(LocalDensity.current) { WindowInsets.safeDrawing.getTop(this).toDp() }
+    BlockReviewWhile(active = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(top = statusBar),
@@ -142,28 +147,24 @@ internal fun sheetScrim(): Color = if (AppThemeExtras.isDark) DarkSheetScrim els
 private val LightSheetScrim = Color(0x6B140C08)
 private val DarkSheetScrim = Color(0x99000000)
 
-/** Шторка ярлыков: нажатие выбирает ярлык и закрывает шторку, «Управление» ведёт к редактированию. */
+/** Заголовок шторки ярлыков; «Управление» только когда ярлыки уже есть. */
 @Composable
-internal fun TagsSheet(
-    tags: List<TagSheetItem>,
-    selectedTagId: String?,
-    onTagClick: (String) -> Unit,
-    onManageClick: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    WishSheet(onDismiss = onDismiss) {
-        var query by rememberSaveable { mutableStateOf("") }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.nav_tags),
-                style = MaterialTheme.typography.titleM,
-                modifier = Modifier.weight(1f),
-            )
+private fun TagsSheetHeader(showManage: Boolean, onManageClick: () -> Unit) {
+    // Высота как с кнопкой, чтобы заголовок не прыгал
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .padding(bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.nav_tags),
+            style = MaterialTheme.typography.titleM,
+            modifier = Modifier.weight(1f),
+        )
+        // Без ярлыков управлять нечем: создать первый предлагает пустое состояние ниже
+        if (showManage) {
             TextButton(
                 onClick = onManageClick,
                 contentPadding = PaddingValues(horizontal = WishAppSpacing.s1),
@@ -178,6 +179,33 @@ internal fun TagsSheet(
                 Text(text = stringResource(R.string.tags_manage), style = MaterialTheme.typography.label)
             }
         }
+    }
+}
+
+/** Выбранный в шторке ярлык и где он был: место в видимом списке и был ли запрос, для аналитики. */
+class TagPick(val tagId: String, val position: Int, val withQuery: Boolean)
+
+/**
+ * Шторка ярлыков: нажатие выбирает ярлык и закрывает шторку, «Управление» ведёт к редактированию.
+ * [onDismiss] получает, был ли введён запрос; [onQuerySettled] — длину запроса и число совпадений,
+ * когда ввод замер на [QUERY_SETTLE_MILLIS].
+ */
+@Composable
+internal fun TagsSheet(
+    tags: List<TagSheetItem>,
+    selectedTagId: String?,
+    onTagClick: (TagPick) -> Unit,
+    onManageClick: () -> Unit,
+    onDismiss: (hadQuery: Boolean) -> Unit,
+    onQuerySettled: (queryLength: Int, resultsCount: Int) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    WishSheet(onDismiss = { onDismiss(query.isNotBlank()) }) {
+        TagsSheetHeader(showManage = tags.isNotEmpty(), onManageClick = onManageClick)
+        if (tags.isEmpty()) {
+            TagsSheetEmpty(onCreateClick = onManageClick)
+            return@WishSheet
+        }
         if (tags.size >= TAGS_SEARCH_THRESHOLD) {
             SheetSearchField(
                 query = query,
@@ -189,6 +217,15 @@ internal fun TagsSheet(
         val visibleTags = remember(tags, query) {
             val q = query.trim()
             if (q.isEmpty()) tags else tags.filter { it.tag.title.contains(q, ignoreCase = true) }
+        }
+        val currentVisibleCount by rememberUpdatedState(visibleTags.size)
+        val currentOnQuerySettled by rememberUpdatedState(onQuerySettled)
+        LaunchedEffect(query) {
+            val length = query.trim().length
+            if (length > 0) {
+                delay(QUERY_SETTLE_MILLIS)
+                currentOnQuerySettled(length, currentVisibleCount)
+            }
         }
         // Высота области списка запоминается при открытии со всеми ярлыками и при поиске не меняется:
         // шторка не прыгает, когда список сужается или выезжает клавиатура
@@ -236,11 +273,11 @@ internal fun TagsSheet(
                     .nestedScroll(KeepFlingInList),
                 contentPadding = PaddingValues(bottom = maxOf(ime, navBar) + SheetBottomGap),
             ) {
-                items(visibleTags, key = { it.tag.id }) { item ->
+                itemsIndexed(visibleTags, key = { _, item -> item.tag.id }) { index, item ->
                     TagRow(
                         item = item,
                         isSelected = item.tag.id == selectedTagId,
-                        onClick = { onTagClick(item.tag.id) },
+                        onClick = { onTagClick(TagPick(item.tag.id, index, withQuery = query.isNotBlank())) },
                     )
                 }
             }

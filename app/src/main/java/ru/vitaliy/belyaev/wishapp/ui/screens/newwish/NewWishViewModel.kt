@@ -20,6 +20,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import ru.vitaliy.belyaev.wishapp.data.image.PickedImageReader
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorKind
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorScreen
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.TagCreatedSource
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishCreatedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.errorShownEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.tagCreatedEvent
+import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
+import ru.vitaliy.belyaev.wishapp.domain.use_case.PositiveActionRecorder
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewTrigger
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.NewWish
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.TagsRepository
@@ -79,6 +89,8 @@ class NewWishViewModel @Inject constructor(
     private val wishesRepository: WishesRepository,
     private val tagsRepository: TagsRepository,
     private val dispatcherProvider: DispatcherProvider,
+    private val analyticsRepository: AnalyticsRepository,
+    private val positiveActions: PositiveActionRecorder,
 ) : BaseViewModel() {
 
     private val _draft = MutableStateFlow(NewWishDraft())
@@ -102,11 +114,25 @@ class NewWishViewModel @Inject constructor(
     private var contextTagId: String? = null
     private var isCreating = false
 
+    /** Откуда открыта шторка сейчас: для аналитики. */
+    private var source = QuickAddSource.PLUS
+
     /** Плюс в доке, плюс пустого раздела или «Создать» из поиска с запросом в названии. */
-    fun open(contextTagId: String?, title: String? = null) {
+    fun open(contextTagId: String?, title: String?, source: QuickAddSource) {
         this.contextTagId = contextTagId
+        this.source = source
         _draft.update { it.openedIn(contextTagId, title) }
         _isOpen.value = true
+        trackOpened(source)
+    }
+
+    private fun trackOpened(source: QuickAddSource, extra: Map<String, Any> = emptyMap()) {
+        analyticsRepository.trackEvent(
+            NewLookEvent(
+                name = "Quick Add - Opened",
+                params = mapOf("source" to source.value, "tag_preselected" to (contextTagId != null)) + extra,
+            ),
+        )
     }
 
     /**
@@ -125,7 +151,9 @@ class NewWishViewModel @Inject constructor(
             val free = if (intoOpen) MAX_DRAFT_IMAGES - _draft.value.images.size else MAX_DRAFT_IMAGES
             val images = readImages(share.imageUris.take(free.coerceAtLeast(0)))
             val text = share.text
+            val sent = share.imageUris.size
             if (text == null && images.isEmpty()) {
+                trackImagesFailed()
                 eventChannel.send(NewWishEvent.ImagesFailed)
                 return@launchSafe
             }
@@ -141,11 +169,23 @@ class NewWishViewModel @Inject constructor(
                     isShared = true,
                 )
                 _isOpen.value = true
+                source = QuickAddSource.SHARE_IN
             }
-            val sent = share.imageUris.size
+            trackOpened(
+                source = QuickAddSource.SHARE_IN,
+                extra = mapOf(
+                    "has_text" to (text != null),
+                    "images_sent" to sent,
+                    "images_added" to images.size,
+                    "into_open" to intoOpen,
+                ),
+            )
             when {
                 sent == 0 -> Unit
-                images.isEmpty() -> eventChannel.send(NewWishEvent.ImagesFailed)
+                images.isEmpty() -> {
+                    trackImagesFailed()
+                    eventChannel.send(NewWishEvent.ImagesFailed)
+                }
                 images.size < sent -> eventChannel.send(NewWishEvent.ImagesPartlyAdded(images.size, sent))
             }
         }
@@ -153,7 +193,8 @@ class NewWishViewModel @Inject constructor(
 
     /** «Вернуться» в снэкбаре «Хотелка не создана». */
     fun onReturnToDraft() {
-        open(contextTagId)
+        analyticsRepository.trackEvent(NewLookEvent("Quick Add - Draft Returned"))
+        open(contextTagId, title = null, source = QuickAddSource.RETURN_TO_DRAFT)
     }
 
     fun onAction(action: NewWishAction) {
@@ -169,6 +210,7 @@ class NewWishViewModel @Inject constructor(
     }
 
     private fun onPasted(text: String?) {
+        analyticsRepository.trackEvent(NewLookEvent("Quick Add - Paste Link Clicked"))
         if (text.isNullOrBlank()) return
         _draft.update { draft ->
             draft.withPastedLinks(text) ?: draft.copy(linkInput = text.trim(), isLinkInvalid = true)
@@ -181,6 +223,7 @@ class NewWishViewModel @Inject constructor(
         launchSafe {
             val images = readImages(uris.take(free))
             if (images.isEmpty()) {
+                trackImagesFailed()
                 eventChannel.send(NewWishEvent.ImagesFailed)
             } else {
                 _draft.update { it.copy(images = (it.images + images).take(MAX_DRAFT_IMAGES)) }
@@ -200,7 +243,9 @@ class NewWishViewModel @Inject constructor(
     private fun onTagCreated(title: String) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
+        analyticsRepository.trackEvent(tagCreatedEvent(TagCreatedSource.NEW_WISH))
         launchSafe {
+            positiveActions.record(ReviewTrigger.TAG_CREATED)
             val tagId = tagsRepository.insertTag(trimmed)
             _draft.update { draft -> if (tagId in draft.tagIds) draft else draft.copy(tagIds = draft.tagIds + tagId) }
         }
@@ -209,7 +254,14 @@ class NewWishViewModel @Inject constructor(
     private fun onDismissed() {
         if (!_isOpen.value) return
         _isOpen.value = false
-        if (_draft.value.isClearable) eventChannel.trySend(NewWishEvent.NotCreated)
+        val hasDraft = _draft.value.isClearable
+        val name = if (hasDraft) "Quick Add - Closed With Draft" else "Quick Add - Closed Empty"
+        analyticsRepository.trackEvent(NewLookEvent(name = name, params = mapOf("source" to source.value)))
+        if (hasDraft) eventChannel.trySend(NewWishEvent.NotCreated)
+    }
+
+    private fun trackImagesFailed() {
+        analyticsRepository.trackEvent(errorShownEvent(ErrorKind.IMAGE_ADD, ErrorScreen.NEW_WISH))
     }
 
     private fun onCreate(keepOpen: Boolean) {
@@ -223,6 +275,8 @@ class NewWishViewModel @Inject constructor(
         launchSafe {
             try {
                 wishesRepository.createWish(draft.toNewWish())
+                trackCreated(draft, keepOpen)
+                positiveActions.record(ReviewTrigger.WISH_CREATED)
                 _draft.value = NewWishDraft.fresh(contextTagId)
                 if (!keepOpen) _isOpen.value = false
                 eventChannel.send(NewWishEvent.Created(keepOpen))
@@ -230,6 +284,21 @@ class NewWishViewModel @Inject constructor(
                 isCreating = false
             }
         }
+    }
+
+    private fun trackCreated(draft: NewWishDraft, keepOpen: Boolean) {
+        analyticsRepository.trackEvent(
+            WishCreatedEvent(
+                source = source.value,
+                hasTitle = draft.title.isNotBlank(),
+                linksCount = draft.links.size,
+                imagesCount = draft.images.size,
+                hasComment = !draft.comment.isNullOrBlank(),
+                tagsCount = draft.tagIds.size,
+                keepOpen = keepOpen,
+                tagPreselected = draft.presetTagId != null,
+            ),
+        )
     }
 
     private fun NewWishDraft.toNewWish() = NewWish(

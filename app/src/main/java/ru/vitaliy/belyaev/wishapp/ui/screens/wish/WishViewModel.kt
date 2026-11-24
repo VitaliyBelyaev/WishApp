@@ -7,6 +7,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.WishDetailedScreenShowEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorKind
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ErrorScreen
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.ImagesSource
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.LinkSource
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.NewLookEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.TagCreatedSource
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoAction
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.UndoClickedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.WishDetailedDeleteLinkConfirmedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.errorShownEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.imagesSelectedEvent
+import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.tagCreatedEvent
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ReviewTrigger
+import ru.vitaliy.belyaev.wishapp.domain.use_case.ScreenTracking
 import ru.vitaliy.belyaev.wishapp.shared.domain.LinkParser
 import ru.vitaliy.belyaev.wishapp.shared.domain.LinksAdapter
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
@@ -46,16 +62,19 @@ sealed interface WishScreenEvent {
 class WishViewModel @AssistedInject constructor(
     @Assisted private val wishId: String,
     private val wishesRepository: WishesRepository,
-    private val tagsRepository: TagsRepository,
-    private val wishTagRelationRepository: WishTagRelationRepository,
+    tagsRepositories: WishTagsRepositories,
     private val writeQueue: WishWriteQueue,
     private val sharer: WishListSharer,
+    private val tracking: ScreenTracking,
 ) : BaseViewModel(), WishEditor, WishTagsEditor {
 
     @AssistedFactory
     interface Factory {
         fun create(wishId: String): WishViewModel
     }
+
+    private val tagsRepository: TagsRepository = tagsRepositories.tags
+    private val wishTagRelationRepository: WishTagRelationRepository = tagsRepositories.relations
 
     private val _state = MutableStateFlow<WishScreenState?>(null)
     val state: StateFlow<WishScreenState?> = _state.asStateFlow()
@@ -94,6 +113,8 @@ class WishViewModel @AssistedInject constructor(
                 }
                 WishScreenState(shown, tags)
             }.collect { loaded ->
+                // Новые хотелки создаёт шторка, экран открывают только у готовых
+                if (_state.value == null) tracking.analytics.trackEvent(WishDetailedScreenShowEvent(isNewWish = false))
                 if (_title.value == null) _title.value = loaded.wish.title
                 if (_comment.value == null) _comment.value = loaded.wish.comment
                 _state.value = loaded
@@ -108,6 +129,12 @@ class WishViewModel @AssistedInject constructor(
     fun onShareClicked() {
         val wish = _state.value?.wish ?: return
         val current = wish.copy(title = _title.value ?: wish.title, comment = _comment.value ?: wish.comment)
+        tracking.analytics.trackEvent(
+            NewLookEvent(
+                name = "Wish Detailed Screen - Share Clicked",
+                params = mapOf("has_links" to wish.links.isNotEmpty(), "has_images" to wish.images.isNotEmpty()),
+            ),
+        )
         launchSafe { eventChannel.send(WishScreenEvent.Share(sharer.wishIntent(current))) }
     }
 
@@ -147,7 +174,7 @@ class WishViewModel @AssistedInject constructor(
         }
         setLinkInput("")
         _isLinkInvalid.value = false
-        addLinks(LinkParser.linksToSave(input))
+        addLinks(LinkParser.linksToSave(input), LinkSource.FIELD)
     }
 
     /** «Вставить»: ссылка из буфера сохраняется сразу, как при вводе и Enter. */
@@ -160,7 +187,7 @@ class WishViewModel @AssistedInject constructor(
         } else {
             setLinkInput("")
             _isLinkInvalid.value = false
-            addLinks(links)
+            addLinks(links, LinkSource.PASTE)
         }
     }
 
@@ -176,11 +203,24 @@ class WishViewModel @AssistedInject constructor(
             _isLinkInvalid.value = true
         } else {
             setLinkInput("")
-            addLinks(links)
+            addLinks(links, LinkSource.FIELD)
         }
     }
 
-    private fun addLinks(links: List<String>) = writeQueue.addLinks(wishId, links)
+    private fun addLinks(links: List<String>, source: LinkSource) {
+        tracking.analytics.trackEvent(
+            NewLookEvent(
+                name = "Wish Detailed Screen - Link Added",
+                params = mapOf("source" to source.value, "count" to links.size),
+            ),
+        )
+        writeQueue.addLinks(wishId, links)
+    }
+
+    override fun onLinkOpened(opened: Boolean) {
+        tracking.analytics.trackEvent(NewLookEvent("Wish Detailed Screen - Link Clicked"))
+        if (!opened) tracking.analytics.trackEvent(errorShownEvent(ErrorKind.LINK_OPEN, ErrorScreen.WISH))
+    }
 
     /** Убирает ссылку. Вернуть: ссылки целиком, как были, с прежним порядком. */
     override fun onLinkRemoved(link: String): () -> Unit {
@@ -189,8 +229,12 @@ class WishViewModel @AssistedInject constructor(
             val current = wishesRepository.getWishByIdOrNull(wishId)?.links ?: return@launchWrite
             wishesRepository.updateWishLink(LinksAdapter.removeLinkAndGetAccumulatedString(link, current), wishId)
         }
+        tracking.analytics.trackEvent(WishDetailedDeleteLinkConfirmedEvent)
         val restored = LinksAdapter.addLinksAndGetAccumulatedString(before, emptyList())
-        return { launchWrite { wishesRepository.updateWishLink(restored, wishId) } }
+        return {
+            tracking.analytics.trackEvent(UndoClickedEvent(UndoAction.DELETE_LINK))
+            launchWrite { wishesRepository.updateWishLink(restored, wishId) }
+        }
     }
 
     /** «Изменить»: ссылка уходит из списка в поле, сохранится снова по Enter или при уходе с поля. */
@@ -205,14 +249,22 @@ class WishViewModel @AssistedInject constructor(
 
     override fun onImagesPicked(uris: List<Uri>, contentResolver: ContentResolver) {
         if (uris.isEmpty()) return
-        writeQueue.addImages(wishId, uris, contentResolver) { eventChannel.trySend(WishScreenEvent.PhotoFailed) }
+        tracking.analytics.trackEvent(imagesSelectedEvent(ImagesSource.WISH_SCREEN, uris.size))
+        writeQueue.addImages(wishId, uris, contentResolver) {
+            tracking.analytics.trackEvent(errorShownEvent(ErrorKind.IMAGE_ADD, ErrorScreen.WISH))
+            eventChannel.trySend(WishScreenEvent.PhotoFailed)
+        }
     }
 
     /** Ярлык в «Ярлыках хотелки»: снять или добавить. */
     override fun onTagToggled(tagId: String) {
         val wish = _state.value?.wish ?: return
+        val isAdded = wish.tags.none { it.id == tagId }
+        tracking.analytics.trackEvent(
+            NewLookEvent(name = "Wish Detailed Screen - Tag Toggled", params = mapOf("added" to isAdded)),
+        )
         launchWrite {
-            if (wish.tags.any { it.id == tagId }) {
+            if (!isAdded) {
                 wishTagRelationRepository.deleteWishTagRelation(wishId, tagId)
             } else {
                 wishTagRelationRepository.insertWishTagRelation(wishId, tagId)
@@ -224,6 +276,8 @@ class WishViewModel @AssistedInject constructor(
     override fun onTagCreated(title: String) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
+        tracking.analytics.trackEvent(tagCreatedEvent(TagCreatedSource.WISH_SCREEN))
+        launchSafe { tracking.positiveActions.record(ReviewTrigger.TAG_CREATED) }
         launchWrite {
             val tagId = tagsRepository.insertTag(trimmed)
             val current = wishesRepository.getWishByIdOrNull(wishId)?.tags.orEmpty()
@@ -232,6 +286,7 @@ class WishViewModel @AssistedInject constructor(
     }
 
     override fun onTagShown(tagId: String) {
+        tracking.analytics.trackEvent(NewLookEvent("Wish Detailed Screen - Main Tag Changed"))
         launchWrite { wishTagRelationRepository.setShownTag(wishId, tagId) }
     }
 
@@ -240,6 +295,7 @@ class WishViewModel @AssistedInject constructor(
         val wasShown = _state.value?.wish?.shownTag()?.id == tagId
         launchWrite { wishTagRelationRepository.deleteWishTagRelation(wishId, tagId) }
         return {
+            tracking.analytics.trackEvent(UndoClickedEvent(UndoAction.REMOVE_TAG))
             launchWrite {
                 wishTagRelationRepository.insertWishTagRelation(wishId, tagId)
                 if (wasShown) wishTagRelationRepository.setShownTag(wishId, tagId)
@@ -247,6 +303,12 @@ class WishViewModel @AssistedInject constructor(
         }
     }
 }
+
+/** Ярлыки и их связи с хотелками: экрану хотелки нужны оба. */
+class WishTagsRepositories @Inject constructor(
+    val tags: TagsRepository,
+    val relations: WishTagRelationRepository,
+)
 
 /** Ярлык на карточке: выбранный в «Показывать на карточке», иначе первый добавленный. */
 internal fun WishEntity.shownTag(): TagEntity? = tags.firstOrNull { it.id == shownTagId } ?: tags.firstOrNull()

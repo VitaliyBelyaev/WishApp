@@ -170,6 +170,42 @@ class DataStoreRepository @Inject constructor(
         }
     }
 
+    /** Знал ли человек прежний вид: `new_install` или `updated`, `null` пока не решили. Пишется один раз. */
+    val userKindFlow: Flow<String?> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { it[PreferencesKeys.KEY_USER_KIND] }
+
+    /** Записывает признак, если его ещё нет, и возвращает сохранённый. */
+    suspend fun setUserKindIfAbsent(value: String): String {
+        var stored = value
+        dataStore.edit {
+            val previous = it[PreferencesKeys.KEY_USER_KIND]
+            if (previous == null) it[PreferencesKeys.KEY_USER_KIND] = value else stored = previous
+        }
+        return stored
+    }
+
+    /** Тур нового вида пройден или закрыт: сам он больше не показывается, только из настроек. */
+    val isLookTourDoneFlow: Flow<Boolean> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { it[PreferencesKeys.KEY_LOOK_TOUR_DONE] ?: false }
+
+    suspend fun updateLookTourDone(done: Boolean) {
+        dataStore.edit { it[PreferencesKeys.KEY_LOOK_TOUR_DONE] = done }
+    }
+
     /** Настройка «Как обои» нового вида: цвета интерфейса из обоев на Android 12+. */
     val useWallpaperColorsFlow: Flow<Boolean> = dataStore.data
         .catch { exception ->
@@ -282,5 +318,7 @@ class DataStoreRepository @Inject constructor(
         val KEY_DONE_SORT_MODE = stringPreferencesKey("KEY_DONE_SORT_MODE")
         val KEY_UPDATE_PROMPT_SHOWN_AT = longPreferencesKey("KEY_UPDATE_PROMPT_SHOWN_AT")
         val KEY_LAST_BACKUP_AT = longPreferencesKey("KEY_LAST_BACKUP_AT")
+        val KEY_USER_KIND = stringPreferencesKey("KEY_USER_KIND")
+        val KEY_LOOK_TOUR_DONE = booleanPreferencesKey("KEY_LOOK_TOUR_DONE")
     }
 }

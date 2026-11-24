@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +42,7 @@ import ru.vitaliy.belyaev.wishapp.ui.theme.body
 import ru.vitaliy.belyaev.wishapp.ui.theme.displayM
 import ru.vitaliy.belyaev.wishapp.ui.theme.label
 import ru.vitaliy.belyaev.wishapp.ui.theme.labelS
+import ru.vitaliy.belyaev.wishapp.ui.theme.titleL
 
 /** Пустой раздел: у «Хотелок» кнопки первой хотелки и восстановления из копии, у остальных только текст. */
 @Composable
@@ -215,6 +219,61 @@ private fun CenteredColumn(contentPadding: PaddingValues, content: @Composable (
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             content()
+        }
+    }
+}
+
+/**
+ * Шторка ярлыков, когда их ещё нет (новая установка): объяснение и «Создать ярлык» вместо одинокой
+ * строки «Такого ярлыка нет». Кнопка ведёт в управление ярлыками, там новый создаётся из поиска.
+ */
+@Composable
+internal fun TagsSheetEmpty(onCreateClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(top = WishAppSpacing.s4, bottom = WishAppSpacing.s6),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_ms_label),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(WishAppSpacing.s4))
+        Text(
+            text = stringResource(R.string.tags_sheet_empty_title),
+            style = MaterialTheme.typography.titleL,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(WishAppSpacing.s2))
+        Text(
+            text = stringResource(R.string.tags_sheet_empty_text),
+            style = MaterialTheme.typography.body,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = WishAppSpacing.s4),
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = onCreateClick,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            modifier = Modifier
+                .height(52.dp)
+                .testTag(WishListTestTags.TAGS_SHEET_CREATE),
+        ) {
+            Icon(painterResource(R.drawable.ic_ms_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(WishAppSpacing.s2))
+            Text(stringResource(R.string.create_tag), style = MaterialTheme.typography.label)
         }
     }
 }

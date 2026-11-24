@@ -17,6 +17,9 @@ interface WishEditor {
     fun onLinkEdit(link: String)
     fun onLinkRemoved(link: String): () -> Unit
     fun onImagesPicked(uris: List<Uri>, contentResolver: ContentResolver)
+
+    /** Нажали на ссылку. [opened]: нашлось приложение, которое её открыло. */
+    fun onLinkOpened(opened: Boolean)
 }
 
 /** Ярлыки хотелки: выбор, новый ярлык, показ на карточке и снятие с отменой. */

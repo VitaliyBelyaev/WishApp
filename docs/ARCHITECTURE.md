@@ -595,6 +595,21 @@ Hilt-модулем. Не пытайся «починить» это, не ра�
 2. Вызови `analyticsRepository.trackEvent(MyEvent(...))` из ViewModel.
 3. Для screen show используй существующий паттерн `trackScreenShow`.
 
+Новый вид шлёт события по документу «Аналитика Хотелок» (Claude Docs). Их имена строками,
+событие одно — `NewLookEvent(name, params)` из `action_events/NewLookEvents.kt`, там же
+`Error Shown`, `imagesSelectedEvent` и `tagCreatedEvent`. Список шлёт через `WishListTracker`:
+он добавляет каждому событию `tab`, `layout` и `list_size` и держит то, что живёт дольше
+события (визит на раздел, глубина прокрутки, длительность поиска и шторки ярлыков). События,
+о которых знает только экран (меню, шторки, прокрутка), приходят в ViewModel как `ListUiEvent`.
+Значения параметров пиши явными строками (`when` или `storedValue`), а не из имён классов:
+R8 в релизе их переименует. `FirebaseEventNamesTest` проверяет, что все имена, вместе с собранными на экранах,
+годятся для Firebase и не склеиваются. Свойства пользователя собирает
+`UpdateAnalyticsUserPropertiesUseCase`: `ui_look` — настоящий вид (им же помечены падения
+в Crashlytics), `user_kind`, `color_mode`, `list_layout` и счётчики. События
+перехода (`Look Changed` с `source` settings, tour, compare_sheet; `Look Tour - …`, `Compare Sheet - Opened`,
+`Compare Sheet - Closed` с `via` keep или dismiss, `Settings Screen - Show Tips Clicked`) шлёт
+`AppActivityViewModel`, `InApp Review Requested` — с `trigger` и `positive_actions`.
+
 ### iOS
 
 - `Domain/Analytics/Analytics.swift` — `WishAppAnalytics.logEvent(...)`.
@@ -625,12 +640,30 @@ iOS `Wish List Screen - Show` с другим набором параметро�
   - Шрифты Onest и Unbounded лежат статическими файлами в `res/font`. Их лицензии OFL
     дописываются в экран лицензий задачей в `app/build.gradle.kts`, тексты в `app/licenses/`.
   - Значки Material Symbols Rounded: `res/drawable/ic_ms_*`, залитые варианты `*_filled`.
-- Какой вид показать, решает `resolveUiLook` (`domain/model/UiLook.kt`): флаг `ui_look_mode`
-  из Remote Config (читается один раз за запуск, новое значение со следующего) и выбор
-  пользователя `KEY_UI_LOOK`. Пока `IS_NEW_LOOK_RELEASED = false`, релиз всегда на прежнем виде.
-  В debug новый вид открывается пунктом «Новый вид (отладка)» в старых настройках.
-  Выбор вида в настройках нового вида показывает `isUiLookChoiceAvailable` там же: при `choice`
-  после выпуска, в debug всегда, при `new_only` никогда.
+- Вид по умолчанию новый, классический — если человек сам его выбрал (`resolveUiLook` в
+  `domain/model/UiLook.kt`, выбор в DataStore `KEY_UI_LOOK`). Флагов и Remote Config нет: убрать
+  классический вид — отдельный релиз. Выбор есть в настройках обоих видов. В старых настройках это
+  пункт «Вид приложения · Классический» с меткой «Новое» и окно сравнения с ползунком «Было / Стало»
+  (`ui/screens/look`, код нового вида, вызванный из `ui/old`).
+- Тур нового вида (часть 2.12) — `WishListTour.kt`: затемнение с вырезом вокруг кнопки и карточка
+  с подсказкой, касания до списка не доходят. Цели (меню, поиск, плюс, «Ярлыки», первая карточка)
+  пишут свои границы в `TourTargets` через `Modifier.tourTarget`. Какой тур, решает
+  `AppActivityViewModel.lookTour`: обновившимся (`user_kind = updated`) про изменения, последним
+  шагом «Вернуть прежний / Оставить новый»; новой установке — без отсылок к прошлому, он же из
+  «Показать подсказки» в настройках. `user_kind` пишется в DataStore один раз, на первом запуске:
+  `updated`, если приложение ставили поверх старой версии (`PackageInfo.lastUpdateTime >
+  firstInstallTime`), иначе `new_install` (`domain/model/LookTour.kt`). После удаления и новой
+  установки времена совпадают, человек считается новой установкой. Пройденный
+  или закрытый тур (`KEY_LOOK_TOUR_DONE`) сам больше не открывается. В debug-сборке в новых настройках есть «Тур перехода заново (debug)»:
+  сбрасывает этот флаг, и тур идёт сам, как при первом открытии, без очистки данных. UI-тесты закрывают его в
+  `WishListUiTest` (`closeLookTour`), тест самого тура — `LookTourTest`.
+- Запрос оценки (Google Play in-app review) общий для обоих видов: `PositiveActionRecorder` считает
+  положительные действия в прежних ключах DataStore и помнит последнее (`trigger` события).
+  +1 дают создание хотелки, «Сбылось» с экрана хотелки, массовое «Сбылось» (одно на действие),
+  новый ярлык и шеринг текстом или PDF. Каждое 5-е действие просит оценку (`isReviewRequestDue`:
+  запрос не теряется, если счётчик ушёл дальше кратного). Запрос ждёт, пока закроются шторки
+  (`WishSheet`), панель новой хотелки, меню «Поделиться», тур и снэкбар с «Вернуть»: они держат
+  его через `BlockReviewWhile` (`ui/core/review`), и ещё 800 мс после.
 - Настройки нового вида — `ui/screens/settings` (`SettingsRoute` в `AppNavigation`), часть 2.7:
   «Вид приложения» плитками одной высоты со снимками 108 × 150 dp (`res/drawable-nodpi/look_preview_*`
   английские для всех языков, `drawable-ru-nodpi` русские; светлые и `_dark` по теме приложения), тема тремя сегментами (`KEY_THEME`, общая с прежним видом), цвет «Хурма»
@@ -640,7 +673,7 @@ iOS `Wish List Screen - Show` с другим набором параметро�
   статус-бара: `clock -e hhmm 1200`, `battery -e level 100 -e plugged false`, `network -e wifi show
   -e level 4 -e fully true -e mobile hide -e airplane hide -e nosim hide -e satellite hide`,
   `notifications -e visible false` (без `fully true` и `mobile hide` видно два значка Wi-Fi с «!»).
-  Затем `cwebp -q 82 -crop 0 0 1080 1500 -resize 324 450` (Pixel 7). Под «Резервной копией» — дата последней
+  Затем `cwebp -q 85 -crop 0 0 1080 1500 -resize 756 1050` (Pixel 7; размер под окно сравнения 216 × 300 dp, плитки берут те же файлы). Под «Резервной копией» — дата последней
   копии: что проверено в этом запуске (`CurrentBackupInfoHolder.knownInfo`), иначе запомненная
   (`KEY_LAST_BACKUP_AT`); без аккаунта даты нет. Если копию в этом запуске не проверяли,
   настройки тихо спрашивают Drive сами (`SettingsViewModel`). Шапка плавающая, как на главной: «назад» в круглой капсуле, подложка
@@ -703,8 +736,9 @@ iOS `Wish List Screen - Show` с другим набором параметро�
   `AnimatedVectorDrawable` `splash_icon_animated`: значок виден с первого кадра и растёт из значка
   на рабочем столе, за 500 мс верхняя точка увеличивается и в ней рисуется галочка «Сбылось»;
   ниже — неподвижный `splash_icon_static`). Стартовое окно одно на оба вида (`values/splash.xml`), его видят все, в том
-  числе в прежнем виде. Значок приложения «Спелая»: фон `drawable/ic_launcher_background` (градиент
-  `#D2622B` → `#8A2C0C`), знак `ic_launcher_foreground`; значки для Android 7 в `mipmap-*` и
+  числе в прежнем виде. Значок приложения «Среднее» (выбран 24 ноября 2026 вместо «Спелой»): фон
+  `drawable/ic_launcher_background` (градиент `#DB7031` → `#942C10`), фон заставки `#B84E21` — середина
+  этого градиента, знак `ic_launcher_foreground`; значки для Android 7 в `mipmap-*` и
   `ic_launcher-playstore.png` отрисованы из тех же слоёв. Выход в `AppActivity.playSplashExit`: значок
   ждёт только конца галочки (не дольше 500 мс от появления заставки), без паузы увеличивается в 1,2
   раза и гаснет вместе с фоном за 200 мс. Других задержек нет. Debug-сборка холодно стартует
@@ -952,7 +986,7 @@ open iosApp/WishApp.xcodeproj
   Скачанное обновление — снэкбар «Перезапустить» на главном экране: держится, пока его не закроют
   крестиком или не перезапустят (`AppActivityViewModel.isUpdateReadyToInstall`), обычные сообщения
   его ненадолго вытесняют. Работает только у установки из Google Play.
-  Жёсткий режим и настройки через Remote Config запланированы с редизайном.
+  Жёсткого режима нет, Remote Config в приложении нет.
 - **`WishDetailedViewModel`** создаёт пустое желание сразу; не забывай про очистку
   пустых записей при выходе.
 - **Snackbar на главном экране** приходит из `AppActivityViewModel.showSnackOnMainFlow`.

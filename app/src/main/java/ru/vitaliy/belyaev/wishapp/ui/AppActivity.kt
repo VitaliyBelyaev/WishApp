@@ -82,6 +82,7 @@ internal class AppActivity : AppCompatActivity() {
         splashScreen.setOnExitAnimationListener(::playSplashExit)
         enableEdgeToEdge()
 
+        viewModel.onInstallInfo(isInstalledOverOldVersion())
         if (savedInstanceState == null) {
             viewModel.onCreateWithoutSavedInstanceState(this)
         }
@@ -103,8 +104,10 @@ internal class AppActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            viewModel.requestReviewFlow.collect {
-                analyticsRepository.trackEvent(InAppReviewRequestedEvent)
+            viewModel.requestReviewFlow.collect { request ->
+                analyticsRepository.trackEvent(
+                    InAppReviewRequestedEvent(request.trigger?.value, request.positiveActions),
+                )
                 val reviewManager = ReviewManagerFactory.create(this@AppActivity)
                 reviewManager
                     .requestReviewFlow()
@@ -208,6 +211,12 @@ internal class AppActivity : AppCompatActivity() {
             .alpha(0f)
             .withEndAction(provider::remove)
             .start()
+    }
+
+    /** Поверх старой версии: время обновления позже времени установки. Им выбирается тур нового вида. */
+    private fun isInstalledOverOldVersion(): Boolean {
+        val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull() ?: return false
+        return info.lastUpdateTime > info.firstInstallTime
     }
 }
 

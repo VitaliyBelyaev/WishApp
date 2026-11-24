@@ -89,6 +89,7 @@ internal fun WishListHeader(
     onSearchClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
+    tourTargets: TourTargets? = null,
 ) {
     Box(modifier = modifier.fillMaxWidth()) {
         HeaderScrim(progress)
@@ -126,6 +127,7 @@ internal fun WishListHeader(
                 menu = menu,
                 onSearchClick = onSearchClick,
                 onShareClick = onShareClick,
+                tourTargets = tourTargets,
             )
         }
     }
@@ -138,6 +140,7 @@ private fun HeaderButtons(
     menu: HeaderMenuState,
     onSearchClick: () -> Unit,
     onShareClick: () -> Unit,
+    tourTargets: TourTargets?,
 ) {
     var isMenuExpanded by remember { mutableStateOf(false) }
     Box {
@@ -147,15 +150,26 @@ private fun HeaderButtons(
         // на запас под тень, а капсула внутри него с отступом
         CapsuleBackdrop(progress)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-            HeaderIconButton(R.drawable.ic_ms_search, stringResource(R.string.cd_search), onSearchClick)
+            HeaderIconButton(
+                icon = R.drawable.ic_ms_search,
+                description = stringResource(R.string.cd_search),
+                onClick = onSearchClick,
+                modifier = Modifier.tourTarget(tourTargets, TourTarget.SEARCH),
+            )
             if (showShareIcon) {
                 HeaderIconButton(R.drawable.ic_ms_share, stringResource(R.string.menu_share), onShareClick)
             }
             Box {
                 Box {
-                    HeaderIconButton(R.drawable.ic_ms_more_vert, stringResource(R.string.cd_more)) {
-                        isMenuExpanded = true
-                    }
+                    HeaderIconButton(
+                        icon = R.drawable.ic_ms_more_vert,
+                        description = stringResource(R.string.cd_more),
+                        onClick = {
+                            isMenuExpanded = true
+                            menu.onOpened()
+                        },
+                        modifier = Modifier.tourTarget(tourTargets, TourTarget.MENU),
+                    )
                     if (menu.showSortDot) {
                         Box(
                             modifier = Modifier
@@ -174,8 +188,13 @@ private fun HeaderButtons(
 }
 
 @Composable
-private fun HeaderIconButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(HeaderButtonSize)) {
+private fun HeaderIconButton(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier.size(HeaderButtonSize)) {
         Icon(painter = painterResource(icon), contentDescription = description)
     }
 }
@@ -192,6 +211,8 @@ internal class HeaderMenuState(
     val onSort: () -> Unit,
     val onToggleLayout: () -> Unit,
     val onSettings: () -> Unit,
+    /** Меню открылось: для аналитики. */
+    val onOpened: () -> Unit,
 )
 
 /**
@@ -345,11 +366,11 @@ internal fun SearchHeader(
                 )
             }
             if (text.isNotEmpty()) {
-                HeaderIconButton(R.drawable.ic_ms_close, stringResource(R.string.cd_clear_search)) {
+                HeaderIconButton(R.drawable.ic_ms_close, stringResource(R.string.cd_clear_search), onClick = {
                     updateText("")
                     focusRequester.requestFocus()
                     keyboard?.show()
-                }
+                })
             }
         }
     }

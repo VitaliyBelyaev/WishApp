@@ -29,20 +29,24 @@ class WishListSharer @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
 ) {
 
-    fun textIntent(section: ListSection, wishes: List<WishEntity>): Intent =
-        createSharePlainTextIntent(text(section, wishes))
+    // Всё собирается не на главном потоке: текст длинного списка, PDF и картинка — заметная работа
 
-    suspend fun pdfIntent(section: ListSection, wishes: List<WishEntity>): Intent {
-        val header = WishListPdf.Header(kicker = kicker(), title = title(section))
-        val file = WishListPdf(context, imagesRepository).write(header, wishes)
-        return createSharePdfDocumentIntent(file, context)
-    }
+    suspend fun textIntent(section: ListSection, wishes: List<WishEntity>): Intent =
+        withContext(dispatcherProvider.default()) { createSharePlainTextIntent(text(section, wishes)) }
+
+    suspend fun pdfIntent(section: ListSection, wishes: List<WishEntity>): Intent =
+        withContext(dispatcherProvider.default()) {
+            val header = WishListPdf.Header(kicker = kicker(), title = title(section))
+            val file = WishListPdf(context, imagesRepository).write(header, wishes)
+            createSharePdfDocumentIntent(file, context)
+        }
 
     /** Обложка с первыми хотелками, а весь список со ссылками — подписью к ней. */
-    suspend fun imageIntent(section: ListSection, wishes: List<WishEntity>): Intent {
-        val file = WishListCover(context, imagesRepository).write(kicker(), title(section), wishes)
-        return createShareImageWithTextIntent(file, text(section, wishes), context)
-    }
+    suspend fun imageIntent(section: ListSection, wishes: List<WishEntity>): Intent =
+        withContext(dispatcherProvider.default()) {
+            val file = WishListCover(context, imagesRepository).write(kicker(), title(section), wishes)
+            createShareImageWithTextIntent(file, text(section, wishes), context)
+        }
 
     /**
      * Одна хотелка из её «⋮»: с фото — картинка с её фото и текст подписью, без фото — только текст.

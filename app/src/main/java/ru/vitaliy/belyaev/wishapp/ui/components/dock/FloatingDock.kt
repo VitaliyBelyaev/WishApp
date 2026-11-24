@@ -93,6 +93,7 @@ fun FloatingDock(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
     addButtonModifier: Modifier = Modifier,
+    tagsTabModifier: Modifier = Modifier,
 ) {
     val isDark = AppThemeExtras.isDark
     Row(
@@ -147,7 +148,9 @@ fun FloatingDock(
                     selectedIconTint = MaterialTheme.colorScheme.onSurface,
                     selectedOutline = tagTab != null,
                     onClick = onTagsClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(tagsTabModifier),
                 )
             }
         }

@@ -2,7 +2,14 @@ package ru.vitaliy.belyaev.wishapp.ui.old.screens.settings
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import ru.vitaliy.belyaev.wishapp.BuildConfig
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import ru.vitaliy.belyaev.wishapp.domain.model.LookChangeSource
+import ru.vitaliy.belyaev.wishapp.ui.screens.look.ClassicLookSettingRow
+import ru.vitaliy.belyaev.wishapp.ui.screens.look.LookCompareSheet
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
 import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
 import androidx.compose.foundation.ScrollState
@@ -58,6 +65,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    // Выбор вида: пункт и окно сравнения из нового кода, ui/screens/look
+    var isCompareOpen by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val lookWhereText = stringResource(R.string.snack_look_where)
     val selectedTheme: Theme by viewModel.selectedTheme.collectAsStateWithLifecycle()
     val scrollState: ScrollState = rememberScrollState()
 
@@ -97,6 +108,13 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
 
+            ClassicLookSettingRow(
+                onClick = {
+                    appViewModel.onCompareSheetOpened()
+                    isCompareOpen = true
+                }
+            )
+
             SettingBlock(
                 title = stringResource(R.string.backup),
                 onClick = { onBackupAndRestoreClicked() }
@@ -120,14 +138,25 @@ fun SettingsScreen(
                 title = stringResource(R.string.about_app),
                 onClick = { onAboutAppClicked() }
             )
-            // Новый вид в разработке, флаг old_only. Пункт только для отладки, поэтому без перевода
-            if (BuildConfig.DEBUG) {
-                SettingBlock(
-                    title = "Новый вид (отладка)",
-                    onClick = { appViewModel.onUiLookChosen(UiLook.NEW) }
-                )
-            }
         }
+    }
+    if (isCompareOpen) {
+        LookCompareSheet(
+            onTry = {
+                isCompareOpen = false
+                appViewModel.onUiLookChosen(UiLook.NEW, LookChangeSource.COMPARE_SHEET)
+            },
+            onKeep = {
+                isCompareOpen = false
+                appViewModel.onCompareSheetClosed(byButton = true)
+                scope.launch { snackbarHostState.showSnackbar(lookWhereText) }
+            },
+            onDismiss = {
+                isCompareOpen = false
+                appViewModel.onCompareSheetClosed(byButton = false)
+                scope.launch { snackbarHostState.showSnackbar(lookWhereText) }
+            }
+        )
     }
 }
 
