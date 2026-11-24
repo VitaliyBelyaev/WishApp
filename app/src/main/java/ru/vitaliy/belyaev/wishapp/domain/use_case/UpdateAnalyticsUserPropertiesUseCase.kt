@@ -2,6 +2,7 @@ package ru.vitaliy.belyaev.wishapp.domain.use_case
 
 import java.util.Locale
 import javax.inject.Inject
+import ru.vitaliy.belyaev.wishapp.data.device.DeviceTypeReader
 import ru.vitaliy.belyaev.wishapp.domain.model.ListLayout
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.model.UiLook
@@ -29,6 +30,7 @@ class UpdateAnalyticsUserPropertiesUseCase @Inject constructor(
     private val wishesRepository: WishesRepository,
     private val tagsRepository: TagsRepository,
     private val analyticsRepository: AnalyticsRepository,
+    private val deviceTypeReader: DeviceTypeReader,
 ) {
 
     suspend operator fun invoke(settings: AnalyticsSettings) {
@@ -50,6 +52,8 @@ class UpdateAnalyticsUserPropertiesUseCase @Inject constructor(
                 put("has_images", hasImages)
                 put("app_theme", settings.theme.name.lowercase(Locale.ROOT))
                 put("backup_created", settings.isBackupCreated)
+                // Телефон, планшет или складной: решаем по ней про раскладку для больших экранов
+                put("device_type", deviceTypeReader.read().analyticsValue)
             },
         )
     }

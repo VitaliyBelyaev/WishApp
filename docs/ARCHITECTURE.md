@@ -605,7 +605,8 @@ Hilt-модулем. Не пытайся «починить» это, не ра�
 R8 в релизе их переименует. `FirebaseEventNamesTest` проверяет, что все имена, вместе с собранными на экранах,
 годятся для Firebase и не склеиваются. Свойства пользователя собирает
 `UpdateAnalyticsUserPropertiesUseCase`: `ui_look` — настоящий вид (им же помечены падения
-в Crashlytics), `user_kind`, `color_mode`, `list_layout` и счётчики. События
+в Crashlytics), `user_kind`, `color_mode`, `list_layout`, `device_type` (`phone`, `tablet`,
+`foldable` из `DeviceType`: шарнир — складной, иначе `sw600dp` — планшет) и счётчики. События
 перехода (`Look Changed` с `source` settings, tour, compare_sheet; `Look Tour - …`, `Compare Sheet - Opened`,
 `Compare Sheet - Closed` с `via` keep или dismiss, `Settings Screen - Show Tips Clicked`) шлёт
 `AppActivityViewModel`, `InApp Review Requested` — с `trigger` и `positive_actions`.

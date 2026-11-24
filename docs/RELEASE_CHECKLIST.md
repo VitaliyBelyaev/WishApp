@@ -42,13 +42,13 @@
 - [ ] Дашборд нового вида в Amplitude: доля `ui_look`, тур (пройден, пропущен,
       «Вернуть прежний»), окно сравнения, запросы оценки. Собрать до раскатки,
       события описаны в [документе по аналитике](https://claude.ai/artifact/BRik7anHcgVuf4vB3CauSJ).
-- [ ] Свойство пользователя с типом устройства: `phone`, `tablet`, `foldable`.
-      Amplitude по умолчанию шлёт только марку и модель устройства, размера
-      экрана и признака планшета в нём нет. Предложение: `tablet` при
-      `smallestScreenWidthDp >= 600`, `foldable` при датчике шарнира
-      (`FEATURE_SENSOR_HINGE_ANGLE`, Android 11+), иначе `phone`; задаётся в
-      `UpdateAnalyticsUserPropertiesUseCase`. Нужно, чтобы решить про этап
-      «Большие экраны».
+- [x] Свойство пользователя `device_type`: `phone`, `tablet`, `foldable`.
+      Сделано 24 ноября 2026: складной по датчику шарнира
+      (`FEATURE_SENSOR_HINGE_ANGLE`, Android 11+), иначе планшет при
+      `smallestScreenWidthDp >= 600`, иначе телефон (`DeviceType`,
+      `UpdateAnalyticsUserPropertiesUseCase`). Складные до Android 11 считаются
+      по ширине. Добавить разбивку по нему в дашборд нового вида и проверить
+      на debug вместе с событиями (пункты рядом).
 - [ ] Проверка событий перед релизом: потыкать debug-сборку и убедиться, что
       события доходят с нужными именами и параметрами (Firebase DebugView,
       Amplitude → User Look-Up по своему устройству): тур, смена вида, новая
