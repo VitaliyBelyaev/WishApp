@@ -55,6 +55,7 @@ import ru.vitaliy.belyaev.wishapp.shared.domain.entity.isEmpty
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.ImagesRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.WishesRepository
 import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
+import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.SnackCarryOver
 import ru.vitaliy.belyaev.wishapp.ui.core.viewmodel.BaseViewModel
 import ru.vitaliy.belyaev.wishapp.utils.WISHLIST_PDF_DIR_NAME
 import ru.vitaliy.belyaev.wishapp.utils.coroutines.DispatcherProvider
@@ -97,6 +98,9 @@ class AppActivityViewModel @Inject constructor(
 
     private val _showSnackOnMainFlow = Channel<AppSnackMessage>(capacity = Channel.BUFFERED)
     val showSnackOnMainFlow: Flow<AppSnackMessage> = _showSnackOnMainFlow.receiveAsFlow()
+
+    /** Снэкбар, который был на экране при пересоздании активити: новый хост покажет его снова. */
+    val snackCarryOver = SnackCarryOver()
 
     private val _uiLook: MutableStateFlow<UiLook?> = MutableStateFlow(null)
 

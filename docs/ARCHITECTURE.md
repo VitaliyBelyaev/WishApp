@@ -991,6 +991,11 @@ open iosApp/WishApp.xcodeproj
   (`AppRoot.rememberUpdateReadySnack`), закрывается смахиванием. В обоих видах держится, пока его не
   закроют или не перезапустят, обычные сообщения его только прячут. Закрытый в этом запуске больше не
   появляется. UI-тест `WishListScreenTest.updateSnackbarStaysUntilSwipedAway`.
+  Снэкбар с «Вернуть» переживает пересоздание активити (поворот, смена темы системы или языка):
+  если показ прервался, а активити `isChangingConfigurations`, `CollectAppSnackMessages` не
+  подтверждает действие, а кладёт сообщение в `AppActivityViewModel.snackCarryOver`, и новый хост
+  показывает его первым, с полным сроком. Колбэки сообщений ведут во ViewModel, поэтому работают
+  и после пересоздания. UI-тест `WishListScreenTest.undoSnackbarSurvivesActivityRecreation`.
   Работает только у установки из Google Play.
   Жёсткого режима нет, Remote Config в приложении нет.
 - **`WishDetailedViewModel`** создаёт пустое желание сразу; не забывай про очистку

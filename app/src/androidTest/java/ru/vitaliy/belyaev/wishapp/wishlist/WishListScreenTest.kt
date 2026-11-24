@@ -528,6 +528,36 @@ internal class WishListScreenTest : WishListUiTest() {
     }
 
     @Test
+    fun undoSnackbarSurvivesActivityRecreation() {
+        val deleted = hasText(string(R.string.snack_deleted_count, 1))
+        longPressInPlace(wish(TOP_WISH))
+        waitUntilExists(selectionCount(1))
+        click(hasTestTag(WishListTestTags.SELECTION_DELETE))
+        waitUntilExists(deleted)
+
+        // Поворот или смена темы системы: снэкбар с «Вернуть» остаётся, удаление не записано
+        rule.activityRule.scenario.recreate()
+        waitUntilExists(deleted)
+        rule.onNode(wish(TOP_WISH)).assertDoesNotExist()
+        screenshot("undo_after_recreate")
+        click(hasText(string(R.string.snack_undo)) and hasClickAction())
+        waitUntilFirstWish(TOP_WISH)
+
+        // Смахнули после пересоздания — удаление записано и переживает следующее пересоздание
+        longPressInPlace(wish(TOP_WISH))
+        waitUntilExists(selectionCount(1))
+        click(hasTestTag(WishListTestTags.SELECTION_DELETE))
+        waitUntilExists(deleted)
+        rule.activityRule.scenario.recreate()
+        waitUntilExists(deleted)
+        rule.onNode(deleted).performTouchInput { swipeRight() }
+        waitUntilGone(deleted)
+        rule.activityRule.scenario.recreate()
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { firstWishDescription() != null }
+        rule.onNode(wish(TOP_WISH)).assertDoesNotExist()
+    }
+
+    @Test
     fun cameTrueMovesSelectedToDone() {
         longPressInPlace(wish(TOP_WISH))
         waitUntilExists(selectionCount(1))

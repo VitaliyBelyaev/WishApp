@@ -88,6 +88,7 @@ internal fun NewLookRoot(
         CollectAppSnackMessages(
             messages = appViewModel.showSnackOnMainFlow,
             hostState = snackbarHostState,
+            carryOver = appViewModel.snackCarryOver,
             sticky = rememberUpdateReadySnack(appViewModel),
         )
 

@@ -24,11 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
+import ru.vitaliy.belyaev.wishapp.ui.core.findActivity
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppElevation
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
@@ -42,42 +47,31 @@ import ru.vitaliy.belyaev.wishapp.ui.theme.tokenShadow
  * [sticky] — снэкбар без срока, например «Обновление загружено · Перезапустить». Он висит, пока
  * его не смахнут (`onDismiss`) или не нажмут кнопку (`onAction`). Сообщение из [messages] его только
  * прячет, без вызовов, и после этого он показывается снова.
+ *
+ * [carryOver] переносит недосмотренное сообщение через пересоздание активити: старый хост
+ * кладёт его туда вместо подтверждения, новый показывает первым, с полным сроком.
  */
 @Composable
 fun CollectAppSnackMessages(
     messages: Flow<AppSnackMessage>,
     hostState: SnackbarHostState,
+    carryOver: SnackCarryOver,
     sticky: AppSnackMessage? = null,
 ) {
     var isMessageShowing by remember { mutableStateOf(false) }
-    LaunchedEffect(messages, hostState) {
-        messages.collectLatest { message ->
+    val context = LocalContext.current
+    LaunchedEffect(messages, hostState, carryOver) {
+        val effectScope = this
+        val withCarried = flow {
+            carryOver.take()?.let { emit(it) }
+            emitAll(messages)
+        }
+        withCarried.collectLatest { message ->
             var isResolved = false
             // Перезапуск эффекта ниже отменяет показ sticky и освобождает очередь хоста
             isMessageShowing = true
             try {
-                // Снэкбар с отменой по умолчанию висит 6 секунд: свои сроки Material — 4 и 10
-                val millis = message.durationMillis
-                    ?: if (message.duration == null && message.actionLabel != null) UNDO_SNACK_MILLIS else null
-                val duration = when {
-                    millis != null -> SnackbarDuration.Indefinite
-                    else -> message.duration ?: SnackbarDuration.Short
-                }
-                val show = suspend {
-                    hostState.showSnackbar(
-                        message = message.text,
-                        actionLabel = message.actionLabel,
-                        duration = duration,
-                    )
-                }
-                // Своё время: снэкбар без срока закрываем сами, это то же, что он ушёл сам
-                val result = if (millis !=
-                    null
-                ) {
-                    withTimeoutOrNull(millis) { show() } ?: SnackbarResult.Dismissed
-                } else {
-                    show()
-                }
+                val result = hostState.showWithTimeout(message)
                 isResolved = true
                 if (result == SnackbarResult.ActionPerformed) {
                     message.onAction?.invoke()
@@ -85,9 +79,14 @@ fun CollectAppSnackMessages(
                     message.onDismiss?.invoke()
                 }
             } finally {
-                // collectLatest отменил показ ради нового сообщения или экран ушёл: действие подтверждено
-                if (!isResolved) {
-                    message.onDismiss?.invoke()
+                // Активити пересоздаётся: сообщение покажет новый хост. Иначе collectLatest отменил
+                // показ ради нового сообщения или приложение закрыли: действие подтверждено
+                val isRecreating = !effectScope.isActive &&
+                    context.findActivity()?.isChangingConfigurations == true
+                when {
+                    isResolved -> Unit
+                    isRecreating -> carryOver.put(message)
+                    else -> message.onDismiss?.invoke()
                 }
                 isMessageShowing = false
             }
@@ -106,6 +105,19 @@ fun CollectAppSnackMessages(
             sticky.onDismiss?.invoke()
         }
     }
+}
+
+/**
+ * Показывает [message] и ждёт, чем кончится. Снэкбар с отменой по умолчанию висит 6 секунд:
+ * свои сроки Material — 4 и 10. Своё время отсчитываем сами и закрываем снэкбар без срока,
+ * это то же, что он ушёл сам.
+ */
+private suspend fun SnackbarHostState.showWithTimeout(message: AppSnackMessage): SnackbarResult {
+    val millis = message.durationMillis
+        ?: if (message.duration == null && message.actionLabel != null) UNDO_SNACK_MILLIS else null
+    val duration = if (millis != null) SnackbarDuration.Indefinite else message.duration ?: SnackbarDuration.Short
+    val show = suspend { showSnackbar(message = message.text, actionLabel = message.actionLabel, duration = duration) }
+    return if (millis != null) withTimeoutOrNull(millis) { show() } ?: SnackbarResult.Dismissed else show()
 }
 
 /**
