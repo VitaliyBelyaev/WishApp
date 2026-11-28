@@ -27,6 +27,22 @@ swift scripts/store_frames.swift docs/store/ru.json docs/screenshots/emulator_pi
 В `docs/screenshots` храним снимки только на ru и en, остальные языки снимаем
 в папку вне репозитория и передаём её скрипту вторым аргументом.
 
+Планшет: Play просит отдельные скриншоты для 7" (сторона 320–3840 px) и 10"
+(1080–7680 px), 9:16 подходит обоим, поэтому в оба раздела идёт один вертикальный
+набор. Снимаем на AVD `WishApp_Tablet` (Pixel Tablet, API 36), повёрнутом
+вертикально (`adb shell settings put system accelerometer_rotation 0`,
+`user_rotation 1`), и с выключенным вводом стилусом
+(`settings put secure stylus_handwriting_enabled 0`), иначе Gboard показывает
+подсказку поверх клавиатуры. В горизонтальной ориентации новый вид растянут
+(две огромные колонки), такие кадры не берём. Планшетов среди пользователей
+мало, поэтому делаем только ru и en, остальные языки страницы обойдутся без
+планшетных кадров. Первый прогон после смены языка или настроек на планшете
+иногда падает с «Process crashed» без стека, повторный проходит. Сборка с рамкой Pixel Tablet:
+
+```bash
+DEVICE=tablet swift scripts/store_frames.swift docs/store/ru.json ~/dev/wishapp/screenshots/tablet/new-ru-light-portrait ~/dev/wishapp/store/ru-tablet
+```
+
 Заголовок должен уложиться в две строки, иначе скрипт предупредит. Чтобы предлог
 или выделенная фраза не разрывались, ставьте неразрывный пробел (`\u00a0`).
 

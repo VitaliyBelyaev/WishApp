@@ -1,9 +1,11 @@
-// Кадры для Google Play: снимок экрана в рамке Pixel 7 и подпись сверху.
+// Кадры для Google Play: снимок экрана в рамке устройства и подпись сверху.
 //
 // swift scripts/store_frames.swift <config.json> <папка со снимками> <папка для кадров>
+// DEVICE=tablet swift scripts/store_frames.swift …   # вертикальные снимки Pixel Tablet
 //
-// Рамка берётся из Android Studio (device-art-resources/pixel_7), путь можно задать
-// переменной DEVICE_ART. Шрифты — Unbounded и Onest из app/src/main/res/font.
+// Рамки берутся из Android Studio (device-art-resources: pixel_7 для телефона,
+// pixel_tablet для планшета, её поворачиваем вертикально), папку с ними можно задать
+// переменной DEVICE_ART_DIR. Шрифты — Unbounded и Onest из app/src/main/res/font.
 // Формат config.json: [{"shot": "01_wish_list", "title": "…", "tone": "peach"}], "subtitle" необязателен:
 // в карусели Play на телефоне мелкий текст не читается, поэтому сейчас подписи без него.
 // В заголовке слово в *звёздочках* выделяется фирменным цветом.
@@ -16,15 +18,21 @@ guard args.count == 4 else {
     exit(1)
 }
 let configPath = args[1], shotsDir = args[2], outDir = args[3]
-let deviceArt = ProcessInfo.processInfo.environment["DEVICE_ART"]
-    ?? "/Applications/Android Studio Koala.app/Contents/plugins/android/resources/device-art-resources/pixel_7"
+let env = ProcessInfo.processInfo.environment
+let artDir = env["DEVICE_ART_DIR"]
+    ?? "/Applications/Android Studio Koala.app/Contents/plugins/android/resources/device-art-resources"
+let isTablet = env["DEVICE"] == "tablet"
 let fontDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("../app/src/main/res/font").standardized
 
 // Размер кадра 9:16, в Play до 3840 по стороне.
 let canvasW = 1440, canvasH = 2560
-// Рамка Pixel 7 из layout: фон 1200×2541, экран 1080×2400 со сдвигом 59, 58.
-let frameW = 1200.0, frameH = 2541.0, screenX = 59.0, screenY = 58.0, screenW = 1080.0, screenH = 2400.0
+// Размеры из layout рамки. Pixel 7: фон 1200×2541, экран 1080×2400 со сдвигом 59, 58.
+// Pixel Tablet в layout горизонтальный: фон 2798×1837, экран 2560×1600 со сдвигом 119, 117;
+// после поворота по часовой стрелке фон 1837×2798, экран 1600×2560 со сдвигом 120, 119.
+let (frameW, frameH, screenX, screenY, screenW, screenH) = isTablet
+    ? (1837.0, 2798.0, 120.0, 119.0, 1600.0, 2560.0)
+    : (1200.0, 2541.0, 59.0, 58.0, 1080.0, 2400.0)
 
 func color(_ hex: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
@@ -62,7 +70,26 @@ func draw(into rep: NSBitmapImageRep, _ body: () -> Void) {
     NSGraphicsContext.restoreGraphicsState()
 }
 
-let back = image("\(deviceArt)/back.webp"), mask = image("\(deviceArt)/mask.webp")
+/// Поворот по часовой стрелке: горизонтальная рамка планшета становится вертикальной.
+func rotatedClockwise(_ img: NSImage) -> NSImage {
+    let src = img.representations.first!
+    let w = src.pixelsWide, h = src.pixelsHigh
+    let rep = bitmap(h, w)
+    draw(into: rep) {
+        let t = NSAffineTransform()
+        t.translateX(by: 0, yBy: CGFloat(w))
+        t.rotate(byDegrees: -90)
+        t.concat()
+        img.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
+    }
+    let out = NSImage(size: NSSize(width: h, height: w))
+    out.addRepresentation(rep)
+    return out
+}
+
+let deviceArt = "\(artDir)/\(isTablet ? "pixel_tablet" : "pixel_7")"
+let back = isTablet ? rotatedClockwise(image("\(deviceArt)/back.webp")) : image("\(deviceArt)/back.webp")
+let mask = isTablet ? rotatedClockwise(image("\(deviceArt)/mask.webp")) : image("\(deviceArt)/mask.webp")
 
 /// Экран с вырезом камеры и скруглёнными углами по маске рамки.
 func maskedScreen(_ shotPath: String) -> NSImage {
@@ -95,7 +122,7 @@ try FileManager.default.createDirectory(atPath: outDir, withIntermediateDirector
 
 let titleFont = font("unbounded_600.ttf", 100), subtitleFont = font("onest_500.ttf", 50)
 // Под текст отведена одна и та же высота, чтобы телефон на всех кадрах был одного размера.
-let sidePadding = 90.0, textArea = 430.0, gap = 36.0, bottomPadding = 50.0
+let sidePadding = 90.0, textArea = 430.0, gap = 36.0, bottomPadding = 50.0, deviceSideMargin = 70.0
 
 for (index, slide) in slides.enumerated() {
     let rep = bitmap(canvasW, canvasH)
@@ -129,11 +156,11 @@ for (index, slide) in slides.enumerated() {
             sub.draw(with: NSRect(x: sidePadding, y: y, width: textW, height: subH), options: [.usesLineFragmentOrigin])
         }
 
-        // Телефон занимает всё место под текстом.
-        let deviceH = H - textArea - bottomPadding
-        let scale = deviceH / frameH
-        let deviceW = frameW * scale
-        let deviceRect = NSRect(x: (W - deviceW) / 2, y: bottomPadding, width: deviceW, height: deviceH)
+        // Устройство занимает всё место под текстом; широкий планшет ограничен шириной кадра.
+        let scale = min((H - textArea - bottomPadding) / frameH, (W - deviceSideMargin * 2) / frameW)
+        let deviceW = frameW * scale, deviceH = frameH * scale
+        let deviceY = bottomPadding + (H - textArea - bottomPadding - deviceH) / 2
+        let deviceRect = NSRect(x: (W - deviceW) / 2, y: deviceY, width: deviceW, height: deviceH)
         let shadow = NSShadow()
         shadow.shadowColor = NSColor(white: 0, alpha: 0.22)
         shadow.shadowBlurRadius = 60
