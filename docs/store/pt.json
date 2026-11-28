@@ -1,0 +1,9 @@
+[
+  {"shot": "01_wish_list", "title": "Seus *desejos* em um só lugar", "tone": "peach"},
+  {"shot": "11_new_wish", "title": "Um novo desejo *em segundos*", "tone": "butter"},
+  {"shot": "12_wish", "title": "O link da loja *à mão*", "tone": "sky"},
+  {"shot": "10_share_menu", "title": "*Compartilhe* com quem você ama", "tone": "rose"},
+  {"shot": "05_tags_sheet", "title": "Etiquetas *com cor*", "tone": "lilac"},
+  {"shot": "07_wish_list_done", "title": "*Realizado!*", "tone": "mint"},
+  {"shot": "16_backup", "title": "Nada *se perde*", "tone": "aqua"}
+]

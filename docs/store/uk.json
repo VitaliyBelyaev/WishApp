@@ -1,0 +1,9 @@
+[
+  {"shot": "01_wish_list", "title": "Усе, чого *хочеться*, в одному місці", "tone": "peach"},
+  {"shot": "11_new_wish", "title": "Нова хотелка за *кілька секунд*", "tone": "butter"},
+  {"shot": "12_wish", "title": "Посилання на магазин *під рукою*", "tone": "sky"},
+  {"shot": "10_share_menu", "title": "*Діліться* з близькими", "tone": "rose"},
+  {"shot": "05_tags_sheet", "title": "Ярлики *з кольором*", "tone": "lilac"},
+  {"shot": "07_wish_list_done", "title": "*Збулося!*", "tone": "mint"},
+  {"shot": "16_backup", "title": "Ніщо *не\u00a0загубиться*", "tone": "aqua"}
+]

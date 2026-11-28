@@ -1,17 +1,17 @@
 <resources>
     <string name="enter_title">Titre</string>
     <string name="enter_link">Lien</string>
-    <string name="enter_comment">Commenter</string>
+    <string name="enter_comment">Commentaire</string>
     <string name="without_title">Sans titre</string>
     <string name="wish_list_title">Voici ma liste de souhaits :</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="settings">Paramètres</string>
-    <string name="feedback">Ecrire aux développeurs</string>
+    <string name="feedback">Écrire aux développeurs</string>
     <string name="licenses">Licences open source</string>
     <string name="backup">Sauvegarde et restauration</string>
     <string name="privacy_policy">Politique de confidentialité</string>
     <string name="about_app">À propos de l\'application</string>
-    <string name="rate_app">Application de taux</string>
+    <string name="rate_app">Évaluer l’application</string>
     <string name="theme_title">Thème</string>
     <string name="other">Autre</string>
     <string name="app_description"><![CDATA[Il s\'agit d\'une application open-source, vous pouvez vérifier le code <a href=https://github.com/VitaliyBelyaev/WishApp">ici</a>]]></string>
@@ -19,7 +19,7 @@
     <string name="theme_system_title">Valeur par défaut du système</string>
     <string name="theme_system_description">Le même que sur l\'appareil</string>
     <string name="theme_dark">Sombre</string>
-    <string name="theme_light">Lumière</string>
+    <string name="theme_light">Clair</string>
     <string name="backup_description">Nous utilisons Google Drive pour enregistrer et restaurer vos données dans l\'application.\n\nNe vous inquiétez pas, nous n\'aurons pas accès à vos fichiers Google Drive, à l\'exception du fichier de données d\'application que nous allons créer.\n\nNous vous recommandons de faire des sauvegardes régulières pour ne pas perdre vos données et de les restaurer lorsque vous réinstallez l\'application ou sur un autre appareil.</string>
     <string name="no_email_app_error">Vous n\'avez pas d\'application de messagerie sur votre appareil</string>
     <string name="feedback_subject_pattern">Retour. Application %s</string>
@@ -35,13 +35,13 @@
     <string name="delete_tag_description">Nous supprimerons cette étiquette et la retirerons de tous vos souhaits. Vos souhaits ne seront pas supprimés.</string>
     <string name="edit_tag_duplicate_title_text">Une étiquette portant ce nom existe déjà</string>
     <string name="delete_wish_title">Supprimer le souhait ?</string>
-    <string name="delete_wish_image_title">Supprimer l\'image?</string>
+    <string name="delete_wish_image_title">Supprimer l’image ?</string>
     <string name="delete_wish_link_title">Supprimer le lien ?</string>
     <string name="delete_wishes_title">Supprimer les souhaits sélectionnés ?</string>
     <string name="fail_to_open_link">Impossible d\'ouvrir le lien</string>
     <string name="open_link">Ouvrir le lien</string>
     <string name="wish_done">Passer à Terminé</string>
-    <string name="wish_not_done">Passer au actuels</string>
+    <string name="wish_not_done">Remettre dans les souhaits actuels</string>
     <string name="completed_wishes">Souhaits réalisés</string>
     <string name="wish_done_snack_message">Souhait déplacé vers terminé</string>
     <string name="delete_wishes_error_message">Une erreur s\'est produite lors de la suppression des souhaits</string>
@@ -54,7 +54,7 @@
     <string name="link_invalid">Cela ne ressemble pas à un lien, vérifiez l’adresse</string>
 
     <string name="backup_check_backup_error_message">Impossible de vérifier s\'il existe une sauvegarde</string>
-    <string name="backup_retry_check">Recommencez</string>
+    <string name="backup_retry_check">Réessayer</string>
     <string name="backup_create_backup_confirm_dialog_title">Créer une sauvegarde ?</string>
     <string name="backup_create_backup_confirm_dialog_message">Vous n\'avez pas récupéré de données sur cet appareil. Nous vous recommandons de restaurer les données d\'une sauvegarde existante avant de créer une nouvelle sauvegarde.</string>
     <string name="backup_create_backup_confirm_dialog_positive_text">Créer</string>
@@ -63,19 +63,19 @@
     <string name="backup_restore_backup_confirm_dialog_positive_text">Restaurer</string>
     <string name="backup_force_update_confirm_dialog_title">Mettre à jour les données dans l\'application ?</string>
     <string name="backup_force_update_confirm_dialog_message">Lors de la mise à jour des données à partir d\'une sauvegarde, toutes les données actuelles de l\'application seront perdues</string>
-    <string name="backup_force_update_confirm_dialog_positive_text">Rafraîchir</string>
+    <string name="backup_force_update_confirm_dialog_positive_text">Mettre à jour</string>
     <string name="backup_check_backup_loader_text">Vérification d\'une sauvegarde</string>
-    <string name="backup_restore_backup_loader_text">Restaurer des données à partir d\'une sauvegarde</string>
+    <string name="backup_restore_backup_loader_text">Restauration des données à partir d’une sauvegarde</string>
     <string name="backup_create_backup_loader_text">Création d\'une sauvegarde</string>
     <string name="backup_drive_permission_rationale_text">Nous utilisons Google Drive pour enregistrer et restaurer vos données dans l\'application. Pour ce faire, nous avons besoin d\'une autorisation pour utiliser votre Google Drive.\n\nNe vous inquiétez pas, nous n\'aurons pas accès à vos fichiers Google Drive, à l\'exception du fichier de données d\'application que nous allons créer.</string>
     <string name="backup_current_backup_info_title">Dernière sauvegarde</string>
     <string name="backup_no_backup_text">Pour le moment, vous n\'avez pas de sauvegarde.\n\nSauvegardez sur Google Drive afin de ne pas perdre vos données lorsque vous réinstallez l\'application ou changez d\'appareil.</string>
     <string name="backup_current_backup_info_account">Compte : %s</string>
-    <string name="backup_current_backup_info_date">Date: %s</string>
+    <string name="backup_current_backup_info_date">Date : %s</string>
     <string name="backup_current_backup_info_size">Taille : %s</string>
-    <string name="backup_current_backup_info_device">Device: %s</string>
+    <string name="backup_current_backup_info_device">Appareil : %s</string>
     <string name="backup_create_backup_button_text">Créer une sauvegarde</string>
-    <string name="backup_restore_title">Récupération</string>
+    <string name="backup_restore_title">Restauration</string>
     <string name="backup_restore_info_text">Vous disposez d\'une sauvegarde, mais vous n\'avez pas restauré les données sur cet appareil.\n\nNous vous recommandons de restaurer les données à partir d\'une sauvegarde.\n\nUne fois les données restaurées avec succès, l\'application redémarrera pour que les modifications prennent effet.</string>
     <string name="backup_restore_button_text">Restaurer les données à partir d\'une copie</string>
     <string name="backup_force_update_info_text">Vous avez déjà restauré les données d\'une sauvegarde sur cet appareil ou créé une copie à partir de cet appareil. La restauration des données à partir d\'une sauvegarde n\'est donc pas nécessaire.\n\nCependant, vous pouvez forcer l\'application à mettre à jour les données de l\'application avec les données de la sauvegarde si nécessaire.\n\nAprès avoir mis à jour les données avec succès, l\'application redémarrera pour que les modifications prennent effet.</string>
@@ -95,11 +95,11 @@
     <string name="backup_account_sing_out_button_text">Se déconnecter</string>
     <string name="backup_account_disconnect_description">La déconnexion de votre compte vous déconnectera de votre compte et révoquera l\'autorisation d\'accéder à votre Google Drive.</string>
     <string name="backup_account_disconnect_button_text">Déconnecter le compte</string>
-    <string name="share_title">Partager en tant que…</string>
+    <string name="share_title">Partager en…</string>
     <string name="share_type_text_button_text">Texte (sans images)</string>
     <string name="share_type_pdf_button_text">Fichier PDF (avec images)</string>
     <string name="share_generating_pdf_button_text">Génération d\'un fichier PDF</string>
-    <string name="wish_detailed_save_button_text">Sauvegarder</string>
+    <string name="wish_detailed_save_button_text">Enregistrer</string>
 
     <string name="sort_title">Trier par</string>
     <string name="sort_default">Par défaut (par position)</string>

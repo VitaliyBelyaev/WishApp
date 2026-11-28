@@ -2,7 +2,7 @@
     <string name="enter_title">Título</string>
     <string name="enter_link">Enlace</string>
     <string name="enter_comment">Comentario</string>
-    <string name="without_title">Intitulado</string>
+    <string name="without_title">Sin título</string>
     <string name="wish_list_title">Esta es mi lista de deseos:</string>
     <string name="select_all">Seleccionar todo</string>
     <string name="settings">Ajustes</string>
@@ -19,27 +19,27 @@
     <string name="theme_system_title">Predeterminado del sistema</string>
     <string name="theme_system_description">La misma que en el dispositivo</string>
     <string name="theme_dark">Oscuro</string>
-    <string name="theme_light">Ligero</string>
+    <string name="theme_light">Claro</string>
     <string name="backup_description">Usamos Google Drive para guardar y restaurar sus datos en la aplicación.\n\nNo te preocupes, no tendremos acceso a tus archivos de Google Drive, excepto al archivo de datos de la aplicación que crearemos.\n\nLe recomendamos que realice copias de seguridad periódicas para no perder sus datos y restaurarlos cuando reinstale la aplicación o en otro dispositivo.</string>
     <string name="no_email_app_error">No tiene una aplicación de correo electrónico en su dispositivo</string>
-    <string name="feedback_subject_pattern">Realimentación. Aplicación %s</string>
+    <string name="feedback_subject_pattern">Comentarios. Aplicación %s</string>
     <string name="enter_label_name">Introduce el nombre de la etiqueta</string>
     <string name="create_new_pattern">Crear «%1$s»</string>
     <string name="all_wishes">Deseos actuales</string>
     <string name="edit_tags">Editar etiquetas</string>
     <string name="create_tag">Crear etiqueta</string>
     <string name="add_tag">Añadir etiqueta</string>
-    <string name="delete">Borrar</string>
+    <string name="delete">Eliminar</string>
     <string name="cancel">Cancelar</string>
     <string name="delete_tag_title">¿Eliminar etiqueta?</string>
     <string name="delete_tag_description">Borraremos esta etiqueta y la quitaremos de todos tus deseos. Tus deseos no serán eliminados.</string>
     <string name="edit_tag_duplicate_title_text">Ya existe una etiqueta con este nombre</string>
     <string name="delete_wish_title">¿Eliminar deseo?</string>
-    <string name="delete_wish_image_title">¿Eliminar Imagen?</string>
+    <string name="delete_wish_image_title">¿Eliminar imagen?</string>
     <string name="delete_wish_link_title">¿Eliminar enlace?</string>
     <string name="delete_wishes_title">¿Eliminar los deseos seleccionados?</string>
     <string name="fail_to_open_link">No se pudo abrir el enlace</string>
-    <string name="open_link">Enlace abierto</string>
+    <string name="open_link">Abrir enlace</string>
     <string name="wish_done">Mover a completado</string>
     <string name="wish_not_done">Mover a actual</string>
     <string name="completed_wishes">Deseos completados</string>
@@ -49,12 +49,12 @@
     <string name="empty_current_wishes_message">Aún no ha agregado ningún deseo, haga clic en el botón más a continuación para agregar un nuevo deseo</string>
     <string name="empty_done_wishes_message">Aún no has completado ningún deseo</string>
     <string name="empty_tagged_wishes_message">Aún no has añadido la etiqueta %s a ningún deseo</string>
-    <string name="share_app">Comparta la aplicación</string>
-    <string name="share_app_text">Pruebe esta aplicación para almacenar y compartir sus deseos y https://play.google.com/store/apps/details?id=ru.vitaliy.belyaev.wishapp</string>
+    <string name="share_app">Compartir la aplicación</string>
+    <string name="share_app_text">Prueba esta aplicación para guardar y compartir tus deseos\n\nhttps://play.google.com/store/apps/details?id=ru.vitaliy.belyaev.wishapp</string>
     <string name="link_invalid">No parece un enlace, revisa la dirección</string>
 
     <string name="backup_check_backup_error_message">No se pudo verificar si hay una copia de seguridad</string>
-    <string name="backup_retry_check">Rever</string>
+    <string name="backup_retry_check">Reintentar</string>
     <string name="backup_create_backup_confirm_dialog_title">¿Crear una copia de seguridad?</string>
     <string name="backup_create_backup_confirm_dialog_message">No has recuperado datos en este dispositivo. Recomendamos restaurar los datos de una copia de seguridad existente antes de crear una nueva copia de seguridad.</string>
     <string name="backup_create_backup_confirm_dialog_positive_text">Crear</string>
@@ -65,7 +65,7 @@
     <string name="backup_force_update_confirm_dialog_message">Al actualizar los datos de una copia de seguridad, se perderán todos los datos actuales de la aplicación.</string>
     <string name="backup_force_update_confirm_dialog_positive_text">Actualizar</string>
     <string name="backup_check_backup_loader_text">Comprobando una copia de seguridad</string>
-    <string name="backup_restore_backup_loader_text">Restaurar datos desde una copia de seguridad</string>
+    <string name="backup_restore_backup_loader_text">Restaurando datos desde una copia de seguridad</string>
     <string name="backup_create_backup_loader_text">Creando una copia de seguridad</string>
     <string name="backup_drive_permission_rationale_text">Usamos Google Drive para guardar y restaurar sus datos en la aplicación. Para hacer esto, necesitamos permiso para usar su Google Drive.\n\nNo se preocupe, no tendremos acceso a sus archivos de Google Drive, excepto al archivo de datos de la aplicación que crearemos.</string>
     <string name="backup_current_backup_info_title">Última copia de seguridad</string>
@@ -90,7 +90,7 @@
     <string name="backup_update_app_action">Actualizar</string>
     <string name="backup_check_backup_error_text">Se produjo un error al buscar una copia de seguridad</string>
     <string name="backup_wishlist_empty_text">O restaurar tus datos desde una copia de seguridad</string>
-    <string name="backup_wishlist_go_to_backup_button_text">ir a la copia de seguridad</string>
+    <string name="backup_wishlist_go_to_backup_button_text">Ir a la copia de seguridad</string>
     <string name="backup_account_manage_title">Administración de cuentas</string>
     <string name="backup_account_sing_out_button_text">Cerrar sesión</string>
     <string name="backup_account_disconnect_description">Al desconectar su cuenta, se cerrará su sesión y se revocará el permiso para acceder a su Google Drive.</string>
@@ -100,7 +100,7 @@
     <string name="share_type_text_button_text">Texto (sin imágenes)</string>
     <string name="share_type_pdf_button_text">Archivo PDF (con imágenes)</string>
     <string name="share_generating_pdf_button_text">Generando archivo PDF</string>
-    <string name="wish_detailed_save_button_text">Ahorrar</string>
+    <string name="wish_detailed_save_button_text">Guardar</string>
 
     <string name="sort_title">Ordenar por</string>
     <string name="sort_default">Predeterminado (por posición)</string>

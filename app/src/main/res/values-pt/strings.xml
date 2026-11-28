@@ -1,19 +1,19 @@
 <resources>
     <string name="enter_title">Título</string>
     <string name="enter_link">Link</string>
-    <string name="enter_comment">Comente</string>
+    <string name="enter_comment">Comentário</string>
     <string name="without_title">Sem título</string>
     <string name="wish_list_title">Esta é a minha lista de desejos:</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="settings">Configurações</string>
-    <string name="feedback">Escreva para desenvolvedores</string>
+    <string name="feedback">Escrever para os desenvolvedores</string>
     <string name="licenses">Licenças de código aberto</string>
     <string name="backup">Backup e restauração</string>
     <string name="privacy_policy">Política de Privacidade</string>
     <string name="about_app">Sobre o aplicativo</string>
     <string name="rate_app">Avalie o aplicativo</string>
     <string name="theme_title">Tema</string>
-    <string name="other">De outros</string>
+    <string name="other">Outros</string>
     <string name="app_description"><![CDATA[Este é um aplicativo de código aberto, você pode verificar o código <a href=https://github.com/VitaliyBelyaev/WishApp">aqui</a>]]></string>
     <string name="app_version_pattern">Versão %s</string>
     <string name="theme_system_title">Padrão de sistema</string>
@@ -39,7 +39,7 @@
     <string name="delete_wish_link_title">Excluir link?</string>
     <string name="delete_wishes_title">Excluir desejos selecionados?</string>
     <string name="fail_to_open_link">Falha ao abrir o link</string>
-    <string name="open_link">Link aberto</string>
+    <string name="open_link">Abrir link</string>
     <string name="wish_done">Mover para concluído</string>
     <string name="wish_not_done">Mover para atual</string>
     <string name="completed_wishes">Desejos concluídos</string>
@@ -49,7 +49,7 @@
     <string name="empty_current_wishes_message">Você ainda não adicionou nenhum desejo, clique no botão de adição abaixo para adicionar um novo desejo</string>
     <string name="empty_done_wishes_message">Você ainda não completou nenhum desejo</string>
     <string name="empty_tagged_wishes_message">Você ainda não adicionou a etiqueta %s a nenhum desejo</string>
-    <string name="share_app">Compartilhe o aplicativo</string>
+    <string name="share_app">Compartilhar o aplicativo</string>
     <string name="share_app_text">Experimente este aplicativo para armazenar e compartilhar seus desejos\n\nhttps://play.google.com/store/apps/details?id=ru.vitaliy.belyaev.wishapp</string>
     <string name="link_invalid">Isto não parece um link, verifique o endereço</string>
 
@@ -68,17 +68,17 @@
     <string name="backup_restore_backup_loader_text">Restaurando dados de um backup</string>
     <string name="backup_create_backup_loader_text">Criando um backup</string>
     <string name="backup_drive_permission_rationale_text">Usamos o Google Drive para salvar e restaurar seus dados no aplicativo. Para fazer isso, precisamos de permissão para usar seu Google Drive.\n\nNão se preocupe, não teremos acesso aos seus arquivos do Google Drive, exceto ao arquivo de dados do aplicativo que criaremos.</string>
-    <string name="backup_current_backup_info_title">Ultimo Back up</string>
+    <string name="backup_current_backup_info_title">Último backup</string>
     <string name="backup_no_backup_text">No momento você não tem um backup.\n\nFaça backup no Google Drive para não perder seus dados ao reinstalar o aplicativo ou trocar de dispositivo.</string>
     <string name="backup_current_backup_info_account">Conta: %s</string>
     <string name="backup_current_backup_info_date">Data: %s</string>
     <string name="backup_current_backup_info_size">Tamanho: %s</string>
     <string name="backup_current_backup_info_device">Dispositivo: %s</string>
-    <string name="backup_create_backup_button_text">Crie um backup</string>
+    <string name="backup_create_backup_button_text">Criar backup</string>
     <string name="backup_restore_title">Recuperação</string>
     <string name="backup_restore_info_text">Você tem um backup, mas não restaurou os dados dele neste dispositivo.\n\nRecomendamos restaurar os dados de um backup.\n\nDepois de restaurar os dados com êxito, o aplicativo será reiniciado para que as alterações tenham efeito.</string>
     <string name="backup_restore_button_text">Restaurar dados de uma cópia</string>
-    <string name="backup_force_update_info_text">Você já restaurou dados de um backup para este dispositivo ou criou uma cópia deste dispositivo, portanto, não é necessário restaurar dados de um backup.\n\nNo entanto, você pode forçar o aplicativo a atualizar os dados no aplicativo com os dados de o backup, se necessário.\n\nDepois de atualizar os dados com sucesso, o aplicativo será reiniciado para que as alterações tenham efeito.</string>
+    <string name="backup_force_update_info_text">Você já restaurou dados de um backup neste dispositivo ou criou um backup a partir dele, portanto não é necessário restaurar.\n\nSe precisar, você pode substituir os dados do aplicativo pelos dados do backup.\n\nDepois de atualizar os dados, o aplicativo será reiniciado para que as alterações tenham efeito.</string>
     <string name="backup_force_update_button_text">Forçar atualização de dados no aplicativo</string>
     <string name="backup_allow_access_to_drive_text">Permitir acesso ao Google Drive</string>
     <string name="backup_google_auth_error_text">Ocorreu um erro ao fazer login com sua conta do Google</string>

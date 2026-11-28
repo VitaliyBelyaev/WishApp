@@ -113,7 +113,7 @@
 | Поведение экранов для редизайна | `docs/UX_NOTES.md` |
 | Релиз: ветки, теги, проверки, раскатка | `docs/RELEASE.md` |
 | Заметки о выпуске для Google Play на 7 языках | `docs/RELEASE_NOTES.md` |
-| Тексты страницы в Google Play: краткое и полное описание | `docs/PLAY_LISTING.md` |
+| Тексты страницы в Google Play: краткое и полное описание, заголовки скриншотов для стора (`docs/store/*.json`, `scripts/store_frames.swift`) | `docs/PLAY_LISTING.md` |
 | Что осталось до релиза нового вида (чек-лист, отмечай сделанное) | `docs/RELEASE_CHECKLIST.md` |
 | Стиль кода, ktlint, detekt, хук для агентов | `docs/CODE_STYLE.md`, `.editorconfig`, `config/detekt/` |
 | Новые долгоживущие md-файлы | `docs/` (в корне только `README.md` и `AGENTS.md`) |
