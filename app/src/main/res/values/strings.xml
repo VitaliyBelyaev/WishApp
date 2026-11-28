@@ -168,7 +168,7 @@
     <string name="empty_main_action">First wish</string>
     <string name="empty_restore">Restore from backup</string>
     <string name="empty_done_title">Wishes that came true will be here</string>
-    <string name="empty_done_text">Open a wish and tap “It came true!”</string>
+    <string name="empty_done_text">Open a wish and tap “It came true”</string>
     <string name="empty_tag_title">Nothing here yet</string>
     <string name="empty_tag_text">Tap plus and the label is added automatically</string>
     <plurals name="wishes_count">
@@ -177,7 +177,7 @@
     </plurals>
     <string name="share_scope">%1$s: %2$s</string>
     <string name="share_as_text">As text</string>
-    <string name="share_as_image">Picture</string>
+    <string name="share_as_image">As image</string>
     <string name="share_preparing_image">Preparing picture</string>
     <string name="share_image_error_message">Couldn\'t create the picture</string>
     <string name="share_image_more">and %d more</string>
@@ -198,7 +198,7 @@
     <string name="selection_clear">Clear selection</string>
     <string name="selection_count">Selected: %1$d</string>
     <string name="selection_all">All</string>
-    <string name="selection_came_true">Mark as fulfilled</string>
+    <string name="selection_came_true">Came true</string>
     <string name="wish_again">Want it again</string>
     <string name="snack_deleted_count">Deleted: %1$d</string>
     <!-- Нет в артефакте локализации, черновики части 2.3 -->
@@ -248,7 +248,7 @@
     <string name="date_added">Added %1$s</string>
     <string name="date_changed">edited %1$s</string>
     <string name="date_came_true">came true %1$s</string>
-    <string name="action_came_true">It came true!</string>
+    <string name="action_came_true">It came true</string>
     <string name="celebration_came_true">It came true!</string>
     <string name="snack_came_true">Came true: “%1$s”</string>
     <string name="photo_add">Add a photo</string>

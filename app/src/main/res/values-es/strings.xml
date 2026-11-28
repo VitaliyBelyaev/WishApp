@@ -272,7 +272,7 @@
     <string name="theme_auto">Auto</string>
     <string name="color_title">Color</string>
     <string name="color_persimmon">Caqui</string>
-    <string name="color_persimmon_sub">Propio</string>
+    <string name="color_persimmon_sub">De la marca</string>
     <string name="color_wallpaper">Como el fondo</string>
     <string name="settings_show_tips">Mostrar consejos</string>
     <string name="settings_rate">Valorar</string>
@@ -361,7 +361,7 @@
     <string name="snack_look_old">Volvió el aspecto anterior. Puedes activar el nuevo en los ajustes</string>
     <string name="snack_look_where">Puedes activarlo en los ajustes, en «Aspecto de la app»</string>
     <string name="tour_more_title">Ya puedes ordenar</string>
-    <string name="tour_more_text">Está en este menú: por fecha o alfabético. Aquí también la vista, Compartir y los ajustes</string>
+    <string name="tour_more_text">Está en este menú: por fecha o alfabético. Aquí también la vista de lista, Compartir y los ajustes</string>
     <string name="tour_find_title">Ya puedes buscar</string>
     <string name="tour_find_text">Encuentra un deseo por título y comentario</string>
     <string name="tour_add_title">Añadir es más fácil</string>

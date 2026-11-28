@@ -23,7 +23,7 @@
     <string name="backup_description">Zur Speicherung und Wiederherstellung Ihrer Daten in der App nutzen wir Google Drive.\n\nKeine Sorge, wir haben außer der App-Datendatei, die wir erstellen, keinen Zugriff auf Ihre Google Drive-Dateien.\n\nWir empfehlen Ihnen, regelmäßig Backups zu erstellen, um Ihre Daten nicht zu verlieren und sie bei einer Neuinstallation der Anwendung oder auf einem anderen Gerät wiederherzustellen.</string>
     <string name="no_email_app_error">Sie haben keine E-Mail-Anwendung auf Ihrem Gerät</string>
     <string name="feedback_subject_pattern">Rückmeldung. Anwendung %s</string>
-    <string name="enter_label_name">Labelnamen eingeben</string>
+    <string name="enter_label_name">Etikettnamen eingeben</string>
     <string name="create_new_pattern">„%1$s“ erstellen</string>
     <string name="all_wishes">Aktuelle Wünsche</string>
     <string name="edit_tags">Etiketten bearbeiten</string>
@@ -32,8 +32,8 @@
     <string name="delete">Löschen</string>
     <string name="cancel">Absagen</string>
     <string name="delete_tag_title">Etikett löschen?</string>
-    <string name="delete_tag_description">Wir löschen dieses Label und entfernen es aus allen Ihren Wünschen. Ihre Wünsche werden nicht gelöscht.</string>
-    <string name="edit_tag_duplicate_title_text">Ein Label mit diesem Namen gibt es bereits</string>
+    <string name="delete_tag_description">Wir löschen dieses Etikett und entfernen es aus allen Ihren Wünschen. Ihre Wünsche werden nicht gelöscht.</string>
+    <string name="edit_tag_duplicate_title_text">Ein Etikett mit diesem Namen gibt es bereits</string>
     <string name="delete_wish_title">Wunsch löschen?</string>
     <string name="delete_wish_image_title">Lösche Bild?</string>
     <string name="delete_wish_link_title">Link löschen?</string>
@@ -48,7 +48,7 @@
     <string name="share_pdf_error_message">PDF-Datei konnte nicht erstellt werden</string>
     <string name="empty_current_wishes_message">Sie haben noch keine Wünsche hinzugefügt, klicken Sie unten auf die Plus-Schaltfläche, um einen neuen Wunsch hinzuzufügen</string>
     <string name="empty_done_wishes_message">Du hast noch keine Wünsche abgeschlossen</string>
-    <string name="empty_tagged_wishes_message">Sie haben Label %s noch keinem Wunsch hinzugefügt</string>
+    <string name="empty_tagged_wishes_message">Sie haben das Etikett %s noch keinem Wunsch hinzugefügt</string>
     <string name="share_app">App teilen</string>
     <string name="share_app_text">Probieren Sie diese App zum Speichern und Teilen Ihrer Wünsche aus\n\nhttps://play.google.com/store/apps/details?id=ru.vitaliy.belyaev.wishapp</string>
     <string name="link_invalid">Das sieht nicht wie ein Link aus, prüfen Sie die Adresse</string>
@@ -86,7 +86,7 @@
     <string name="backup_create_backup_error_text">Beim Erstellen der Sicherung ist ein Fehler aufgetreten</string>
     <string name="backup_restore_backup_success_text">Die Daten wurden erfolgreich wiederhergestellt, die Anwendung wird nun neu gestartet</string>
     <string name="backup_restore_backup_error_text">Beim Wiederherstellen der Daten ist ein Fehler aufgetreten</string>
-    <string name="backup_restore_newer_version_text">Diese Sicherung wurde in einer neueren Version der App erstellt. Aktualisiere die App, um deine Daten wiederherzustellen</string>
+    <string name="backup_restore_newer_version_text">Diese Sicherung wurde in einer neueren Version der App erstellt. Aktualisieren Sie die App, um Ihre Daten wiederherzustellen</string>
     <string name="backup_update_app_action">Aktualisieren</string>
     <string name="backup_check_backup_error_text">Bei der Suche nach einem Backup ist ein Fehler aufgetreten</string>
     <string name="backup_wishlist_empty_text">Oder stellen Sie Ihre Daten aus einem Backup wieder her</string>
@@ -251,7 +251,7 @@
     <string name="snack_came_true">Erfüllt: „%1$s“</string>
     <string name="photo_add">Foto hinzufügen</string>
     <string name="photo_main">Hauptfoto</string>
-    <string name="photo_make_main">Als Hauptfoto</string>
+    <string name="photo_make_main">Zum Hauptfoto machen</string>
     <string name="photo_delete">Foto löschen</string>
     <string name="photo_counter">%1$d von %2$d</string>
     <string name="snack_main_photo">Das ist jetzt das Hauptfoto</string>
@@ -269,13 +269,13 @@
     <string name="color_title">Farbe</string>
     <string name="color_persimmon">Kaki</string>
     <string name="color_persimmon_sub">Markenfarbe</string>
-    <string name="color_wallpaper">Wie Hintergrund</string>
+    <string name="color_wallpaper">Wie Hintergrundbild</string>
     <string name="settings_show_tips">Tipps anzeigen</string>
     <string name="settings_rate">Bewerten</string>
     <string name="settings_share">Mit Freunden teilen</string>
     <string name="look_title">App-Ansicht</string>
     <string name="look_new">Neu</string>
-    <string name="look_new_sub">Mehr Fotos, weniger Tasten</string>
+    <string name="look_new_sub">Mehr Fotos, weniger Knöpfe</string>
     <string name="look_classic">Klassisch</string>
     <string name="look_classic_sub">Wie bisher</string>
     <string name="look_hint">Wünsche und Etiketten bleiben gleich, wechseln Sie jederzeit</string>
@@ -330,7 +330,7 @@
     <string name="snack_backup_created">Sicherung erstellt</string>
     <string name="snack_backup_restored">Daten wiederhergestellt, die App startet neu</string>
     <string name="err_backup_create_net">Kein Internet. Sicherung nicht erstellt, die Daten auf dem Handy sind in Ordnung</string>
-    <string name="err_backup_drive_full">Kein Platz mehr in Google Drive. Geben Sie Speicher frei und wiederholen Sie</string>
+    <string name="err_backup_drive_full">Kein Platz mehr in Google Drive. Geben Sie Speicher frei und versuchen Sie es erneut</string>
     <string name="err_backup_create">Sicherung konnte nicht erstellt werden. Die Daten auf dem Handy sind in Ordnung</string>
     <string name="err_backup_restore_net">Kein Internet. Die Daten auf dem Handy wurden nicht geändert</string>
     <string name="err_backup_restore">Daten konnten nicht wiederhergestellt werden</string>
@@ -345,10 +345,10 @@
     <string name="settings_contact_sub">Öffnet Ihre E-Mail-App</string>
     <string name="settings_docs">Dokumente</string>
     <string name="policy_failed_title">Datenschutzerklärung nicht geöffnet</string>
-    <string name="policy_failed_text">Kein Internet. Prüfen Sie die Verbindung und wiederholen Sie</string>
+    <string name="policy_failed_text">Kein Internet. Prüfen Sie die Verbindung und versuchen Sie es erneut</string>
     <!-- Переход: окно сравнения из старых настроек и тур (редизайн 2.12). Переводы — черновик -->
     <string name="look_dialog_title">Neue Wishapp-Ansicht</string>
-    <string name="look_dialog_text">Mehr Fotos und weniger Tasten. Ziehen zum Vergleichen</string>
+    <string name="look_dialog_text">Mehr Fotos und weniger Knöpfe. Ziehen zum Vergleichen</string>
     <string name="look_before">Vorher</string>
     <string name="look_after">Nachher</string>
     <string name="look_try">Neue Ansicht testen</string>
@@ -361,11 +361,11 @@
     <string name="tour_find_title">Jetzt mit Suche</string>
     <string name="tour_find_text">Findet Wünsche nach Titel und Kommentar</string>
     <string name="tour_add_title">Hinzufügen ist jetzt einfacher</string>
-    <string name="tour_add_text">Ein neuer Wunsch öffnet sich in einem kurzen Blatt, ein Link wird mit einem Tipp eingefügt</string>
+    <string name="tour_add_text">Ein neuer Wunsch öffnet sich in einem kompakten Fenster, ein Link wird mit einem Tipp eingefügt</string>
     <string name="tour_tags_title">Etiketten haben jetzt Farben</string>
     <string name="tour_tags_text">Eine Karte erhält die Farbe ihres Etiketts. Wählen Sie hier ein Etikett, und der Bildschirm übernimmt seine Farbe</string>
     <string name="tour_move_title">Reihenfolge sofort ändern</string>
-    <string name="tour_move_text">Ohne eigenen Modus: Karte gedrückt halten und ziehen. Lassen Sie sie an Ort und Stelle los, wird sie ausgewählt</string>
+    <string name="tour_move_text">Ohne eigenen Modus: Karte gedrückt halten und ziehen. Lassen Sie sie an Ort und Stelle los, um sie auszuwählen</string>
     <string name="tour_look_title">Die vorherige Ansicht lässt sich zurückholen</string>
     <string name="tour_look_text">Jetzt oder später: „⋮“, dann „Einstellungen“</string>
     <string name="tour_back">Zurückholen</string>
@@ -375,13 +375,13 @@
     <string name="tour_got_it">Verstanden</string>
     <string name="tip_plus_text">Titel, Link oder Foto: Eines davon genügt</string>
     <string name="tip_move_title">Zum Sortieren ziehen</string>
-    <string name="tip_move_text">Karte gedrückt halten und ziehen. Lassen Sie sie an Ort und Stelle los, wird sie ausgewählt</string>
+    <string name="tip_move_text">Karte gedrückt halten und ziehen. Lassen Sie sie an Ort und Stelle los, um sie auszuwählen</string>
     <string name="tip_more_title">Alles Weitere in diesem Menü</string>
     <string name="tip_more_text">Sortierung, Listenansicht, Teilen und Einstellungen</string>
     <string name="tip_tags_title">Wünsche nach Etikett</string>
     <string name="tip_tags_text">Wählen Sie ein Etikett: Nur seine Wünsche bleiben, und der Bildschirm übernimmt seine Farbe</string>
     <string name="tip_save_title">Alles wird automatisch gespeichert</string>
-    <string name="tip_save_text">Einfach schreiben, eine Speichertaste gibt es nicht</string>
+    <string name="tip_save_text">Einfach schreiben, einen Speichern-Knopf gibt es nicht</string>
     <string name="tour_counter">%1$d von %2$d</string>
     <string name="look_badge_new">Neu</string>
 </resources>
