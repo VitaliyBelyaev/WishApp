@@ -101,8 +101,9 @@
       Планшет готов 29 ноября 2026 только на ru и en (планшетов мало):
       вертикальный, рамка Pixel Tablet, один набор в оба раздела (7" и 10"),
       `~/dev/wishapp/store/{ru,en}-tablet`. Осталось загрузить всё в Play Console.
-- [ ] Картинка для страницы (feature graphic 1024×500) в новых цветах, если
-      старая не подходит.
+- [ ] Картинка для страницы (feature graphic 1024×500) в новых цветах.
+      Готова 29 ноября 2026 на ru и en, осталось загрузить в Play Console:
+      `scripts/feature_graphic.swift`, PNG в `~/dev/wishapp/store/feature_<язык>.png`.
 - [ ] `docs/screenshots` обновить (`scripts/take_screenshots.sh ru,en light,dark`
       и то же с `LOOK=new`). Новый вид в светлой теме снят на всех 7 языках;
       в репозитории только ru и en, остальные в `~/dev/wishapp/screenshots`.
