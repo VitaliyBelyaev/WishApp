@@ -25,7 +25,7 @@
 
 Текущие версии в репозитории:
 
-- Android: `versionName = "1.8.2"`, `versionCode = 24`
+- Android: `versionName = "2.0.0"`, `versionCode = 27`
 - iOS: `MARKETING_VERSION = 1.1.0`, `CURRENT_PROJECT_VERSION = 7`
 
 ### 1.1 Статус платформ

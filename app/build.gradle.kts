@@ -38,8 +38,8 @@ android {
         applicationId = "ru.vitaliy.belyaev.wishapp"
         minSdk = 24
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.9.1"
+        versionCode = 27
+        versionName = "2.0.0"
 
         // Страница в Google Play всегда у релизного id: у debug и autotest к нему добавлен суффикс,
         // и ссылка из такой сборки вела бы на несуществующую страницу
