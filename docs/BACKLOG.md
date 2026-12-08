@@ -9,6 +9,27 @@
 
 ## Технический долг
 
+### Опубликовать политику про аккаунт Google на сайте
+
+Политика обновлена в ветке `policy-google-account` репозитория `wishapp-info`
+(клон `~/StudioProjects/wishapp-info`), коммит `b0f4a74`: абзац про аккаунт
+Google, доступ к Drive и имя с фото профиля, плюс новая дата вступления.
+Ветка не запушена, поэтому сайт её не показывает. Пуш публикует сразу; вливать
+в `main` (у сайта основная ветка `main`, не `master`). Нужно сделать при
+следующем релизе или отдельно, до него.
+
+### Собрать дашборд нового вида в Amplitude
+
+События уже приходят, проверены 8 декабря 2026 через Dashboard REST API.
+Осталось собрать графики: смена вида `Look Changed` по `to` и `source`;
+воронка тура `Look Tour - Started` → `Finished` по `tour`, `Skipped` по `step`,
+`Finished` по `answer`, `Return Step Shown` по `via`, `Step Shown` по `index`;
+окно сравнения `Compare Sheet - Opened` и `Closed` по `via`; оценка
+`InApp Review Requested` по `trigger`; разбивки по `gp:ui_look`,
+`gp:user_kind` и `gp:device_type`. На Starter лимит 20 сохранённых графиков,
+архив тоже считается. Отдельно посмотреть `Undo Clicked` и `Error Shown`:
+на тестовых сборках они не приходили ни разу.
+
 ### Низкий приоритет: бэкап и восстановление не учитывают WAL
 
 `CreateBackupUseCase` загружает в Drive только основной файл базы, а
