@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
@@ -69,7 +71,6 @@ import ru.vitaliy.belyaev.wishapp.ui.components.wish.toPaperTone
 import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
 import ru.vitaliy.belyaev.wishapp.ui.theme.body
-import ru.vitaliy.belyaev.wishapp.ui.theme.labelS
 
 internal class TagRowUi(
     val item: TagWithWishCount,
@@ -146,19 +147,26 @@ internal fun TagManageRow(
                         .clickable { callbacks.onStartEdit(tag) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(
-                        text = tag.title,
-                        style = MaterialTheme.typography.body,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // Число хотелок рядом с названием, как в шторке ярлыков: читается сразу после него
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tag.title,
+                            style = MaterialTheme.typography.body,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(modifier = Modifier.width(WishAppSpacing.s2))
+                        Text(
+                            text = row.item.wishesCount.toString(),
+                            style = MaterialTheme.typography.body,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
-                Text(
-                    text = row.item.wishesCount.toString(),
-                    style = MaterialTheme.typography.labelS,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 10.dp),
-                )
                 IconButton(onClick = { callbacks.onDelete(tag) }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_ms_delete),

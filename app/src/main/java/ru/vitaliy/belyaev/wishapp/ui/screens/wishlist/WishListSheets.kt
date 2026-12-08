@@ -75,7 +75,6 @@ import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
 import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
 import ru.vitaliy.belyaev.wishapp.ui.theme.body
 import ru.vitaliy.belyaev.wishapp.ui.theme.label
-import ru.vitaliy.belyaev.wishapp.ui.theme.labelS
 import ru.vitaliy.belyaev.wishapp.ui.theme.titleM
 
 /** С какого числа ярлыков в шторке появляется поиск. */
@@ -326,15 +325,28 @@ private fun TagRow(item: TagSheetItem, isSelected: Boolean, onClick: () -> Unit)
                 .background(AppThemeExtras.colors.paper(item.tag.color.toPaperTone()), CircleShape)
                 .border(1.dp, colors.outlineVariant, CircleShape),
         )
-        Text(
-            text = item.tag.title,
-            style = MaterialTheme.typography.body,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        // Название и число хотелок рядом: число читается сразу после названия, а не у правого края.
+        // Название сжимается многоточием, число измеряется первым и остаётся видимым
+        Row(
             modifier = Modifier.weight(1f),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = item.tag.title,
+                style = MaterialTheme.typography.body,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(modifier = Modifier.width(WishAppSpacing.s2))
+            Text(
+                text = item.wishesCount.toString(),
+                style = MaterialTheme.typography.body,
+                color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
+        }
         if (isSelected) {
             Icon(
                 painter = painterResource(R.drawable.ic_ms_check),
@@ -343,11 +355,6 @@ private fun TagRow(item: TagSheetItem, isSelected: Boolean, onClick: () -> Unit)
                 modifier = Modifier.size(18.dp),
             )
         }
-        Text(
-            text = item.wishesCount.toString(),
-            style = MaterialTheme.typography.labelS,
-            color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        )
     }
 }
 
