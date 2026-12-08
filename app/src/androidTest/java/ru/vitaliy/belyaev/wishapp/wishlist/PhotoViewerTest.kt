@@ -1,11 +1,13 @@
 package ru.vitaliy.belyaev.wishapp.wishlist
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
@@ -39,13 +41,13 @@ internal class PhotoViewerTest : WishListUiTest() {
 
         swipePhoto()
         waitUntilExists(counter(2, PHOTOS))
-        rule.onNode(hasTestTag(PhotoViewerTestTags.MAKE_MAIN) and hasText(string(R.string.photo_make_main)))
+        rule.onNode(hasTestTag(PhotoViewerTestTags.MAKE_MAIN) and labeled(R.string.photo_make_main))
             .assertExists()
 
         // Главное фото встаёт первым, на экране остаётся оно же
         click(hasTestTag(PhotoViewerTestTags.MAKE_MAIN))
         waitUntilExists(counter(1, PHOTOS))
-        waitUntilExists(hasTestTag(PhotoViewerTestTags.MAKE_MAIN) and hasText(string(R.string.photo_main)))
+        waitUntilExists(hasTestTag(PhotoViewerTestTags.MAKE_MAIN) and labeled(R.string.photo_main))
         waitUntilExists(hasText(string(R.string.snack_main_photo)))
         screenshot("main")
 
@@ -111,6 +113,10 @@ internal class PhotoViewerTest : WishListUiTest() {
     private fun counterOf(
         count: Int,
     ): SemanticsMatcher = (1..count).map { counter(it, count) }.reduce { a, b -> a or b }
+
+    /** В широкой раскладке (альбомная, планшет) кнопка без подписи, текст только в описании. */
+    private fun labeled(@StringRes text: Int): SemanticsMatcher =
+        hasText(string(text)) or hasContentDescription(string(text))
 
     private companion object {
         const val PHOTOS = 3
