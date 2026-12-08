@@ -25,7 +25,7 @@
 
 Текущие версии в репозитории:
 
-- Android: `versionName = "1.8.2"`, `versionCode = 24`
+- Android: `versionName = "2.0.0"`, `versionCode = 27`
 - iOS: `MARKETING_VERSION = 1.1.0`, `CURRENT_PROJECT_VERSION = 7`
 
 ### 1.1 Статус платформ
@@ -61,7 +61,7 @@ WishApp/
 1. `shared/src/commonMain/kotlin/ru/vitaliy/belyaev/wishapp/shared/data/WishAppSdk.kt` — точка входа в общую БД.
 2. `shared/src/commonMain/kotlin/ru/vitaliy/belyaev/wishapp/shared/data/repository/DatabaseRepository.kt` — вся работа с БД.
 3. `app/src/main/java/ru/vitaliy/belyaev/wishapp/ui/AppActivity.kt` — Android-точка входа и навигация.
-4. `app/src/main/java/ru/vitaliy/belyaev/wishapp/navigation/Navigation.kt` — карта Android-экранов.
+4. `app/src/main/java/ru/vitaliy/belyaev/wishapp/navigation/old/Navigation.kt` — карта Android-экранов.
 5. `iosApp/WishApp/WishApp.swift` — iOS-точка входа.
 6. `iosApp/WishApp/View/Main/Components/MainContentView.swift` — карта iOS-экранов.
 
@@ -162,13 +162,14 @@ shared/src/
 │   │   │   ├── entity/                      # WishEntity, TagEntity, ImageEntity...
 │   │   │   ├── repository/                  # интерфейсы репозиториев
 │   │   │   ├── LinksAdapter.kt              # сериализация ссылок через "|"
-│   │   │   └── ShareWishListTextGenerator.kt
+│   │   │   ├── ShareWishListTextGenerator.kt  # текст прежнего вида и iOS
+│   │   │   └── ShareText.kt                 # текст нового вида, чистка ссылок, ShareItem
 │   │   ├── utils/                           # DateTimeExt, PrivacyPolicy, SampleDataGenerator
 │   │   └── di/Koin.kt                       # initKoin + wishAppSdkModule
 │   └── sqldelight/
 │       ├── .../database/Wish.sq, Tag.sq, Image.sq, WishTagRelation.sq
-│       ├── .../database/migrations/1.sqm, 2.sqm
-│       └── databases/1.db, 2.db, 3.db       # snapshot-файлы для verifyMigrations
+│       ├── .../database/migrations/1.sqm, 2.sqm, 3.sqm
+│       └── databases/1.db … 4.db            # snapshot-файлы для verifyMigrations
 ├── androidMain/                             # AndroidSqliteDriver, dispatcher, Koin platform module
 ├── iosMain/                                 # NativeSqliteDriver, dispatcher, Koin helper
 └── commonTest/                              # LinksAdapterTest
@@ -197,13 +198,21 @@ shared/src/
 app/src/main/java/ru/vitaliy/belyaev/wishapp/
 ├── WishApplication.kt          # @HiltAndroidApp, dynamic colors, Coil, Amplitude
 ├── ui/
-│   ├── AppActivity.kt          # single activity, setContent, deep link ACTION_SEND
-│   ├── AppActivityViewModel.kt # тема, in-app review, удаление пустых желаний
-│   ├── core/                   # переиспользуемые Compose-компоненты
-│   ├── screens/                # экраны (см. раздел 6)
-│   ├── theme/                  # цвета, типографика, WishAppTheme
-│   └── model/                  # UI-модели
-├── navigation/                 # Navigation3: Routes, NavigationState, Navigator, Navigation
+│   ├── AppActivity.kt          # single activity, выбор вида, deep link ACTION_SEND
+│   ├── AppActivityViewModel.kt # вид, тема, снэкбар, in-app review, удаление пустых желаний
+│   ├── AppRoot.kt              # корни старого и нового вида: тема, навигация, снэкбар
+│   ├── core/viewmodel/         # BaseViewModel, общий для старого и нового вида
+│   ├── core/snackbar/          # AppSnackMessage и единственный снэкбар нового вида
+│   ├── theme/                  # тема нового вида: токены, Onest/Unbounded, формы, «Как обои»
+│   ├── components/             # компоненты нового вида; wish/ — общее для хотелки, wish/card — WishCard, wish/row — WishRow, dock/ — FloatingDock, header/ — плавающие шапки и PageHeader, reveal/ — смена темы кругом (спецификации в артефакте дизайн-системы)
+│   ├── screens/                # экраны нового вида; wishlist/ — список: шапка, док, сетка, шторки, поиск; wish/ — хотелка; photos/ — просмотр фото
+│   └── old/                    # прежний вид, удаляется после перехода на новый
+│       ├── core/               # переиспользуемые Compose-компоненты
+│       ├── screens/            # экраны (см. раздел 6)
+│       ├── theme/              # цвета, типографика, WishAppTheme
+│       └── model/              # UI-модели
+├── navigation/                 # AppNavigation нового вида: список и пока экраны прежнего вида в старой теме
+├── navigation/old/             # Navigation3 прежнего вида: Routes, NavigationState, Navigator, Navigation
 ├── di/                         # Hilt-модули
 ├── data/
 │   ├── repository/datastore/   # DataStoreRepository
@@ -255,19 +264,19 @@ iosApp/WishApp/
 
 ## 6. Экраны Android
 
-Навигация описана в `app/src/main/java/ru/vitaliy/belyaev/wishapp/navigation/`.
+Навигация описана в `app/src/main/java/ru/vitaliy/belyaev/wishapp/navigation/old/`.
 
 | Экран | Файлы | ViewModel | Что делает |
 |---|---|---|---|
-| Wish List (главный) | `ui/screens/wish_list/WishListScreen.kt` + `components/` | `WishListViewModel` | Список желаний, фильтры All / Completed / By Tag, сортировка, редактирование, удаление, перемещение, шаринг, переход к бэкапу |
-| Wish Detailed | `ui/screens/wishdetailed/WishDetailedScreen.kt` + `components/` | `WishDetailedViewModel` | Создание/редактирование желания: title, comment, links, images, tags, complete/delete |
-| Wish Tags | `ui/screens/wishtags/WishTagsScreen.kt` + `components/` | `WishTagsViewModel` | Привязка/создание тегов для конкретного желания |
-| Edit Tags | `ui/screens/edittags/EditTagsScreen.kt` + `components/` | `EditTagsViewModel` | Переименование и удаление тегов |
-| Wish Images Viewer | `ui/screens/wish_images/WishImagesViewerScreen.kt`, `WishImagesViewerRoute.kt` | `WishImagesViewerViewModel` | Полноэкранный просмотр изображений с zoom и удалением |
-| Settings | `ui/screens/settings/SettingsScreen.kt` + `components/` | `SettingsViewModel` | Тема, Backup, Rate app, Share app, About |
-| Backup & Restore | `ui/screens/backup/BackupScreen.kt` + `components/` | `BackupViewModel` | Google Sign-In, проверка бэкапа, создание, восстановление, управление аккаунтом |
-| About App | `ui/screens/aboutapp/AboutAppScreen.kt` | `AboutAppViewModel` | Версия, feedback по email, OSS-лицензии, privacy policy |
-| Privacy Policy | `ui/screens/aboutapp/privacypolicy/PrivacyPolicyScreen.kt` | `PrivacyPolicyViewModel` | WebView с политикой конфиденциальности |
+| Wish List (главный) | `ui/old/screens/wish_list/WishListScreen.kt` + `components/` | `WishListViewModel` | Список желаний, фильтры All / Completed / By Tag, сортировка, редактирование, удаление, перемещение, шаринг, переход к бэкапу |
+| Wish Detailed | `ui/old/screens/wishdetailed/WishDetailedScreen.kt` + `components/` | `WishDetailedViewModel` | Создание/редактирование желания: title, comment, links, images, tags, complete/delete |
+| Wish Tags | `ui/old/screens/wishtags/WishTagsScreen.kt` + `components/` | `WishTagsViewModel` | Привязка/создание тегов для конкретного желания |
+| Edit Tags | `ui/old/screens/edittags/EditTagsScreen.kt` + `components/` | `EditTagsViewModel` | Переименование и удаление тегов |
+| Wish Images Viewer | `ui/old/screens/wish_images/WishImagesViewerScreen.kt`, `WishImagesViewerRoute.kt` | `WishImagesViewerViewModel` | Полноэкранный просмотр изображений с zoom и удалением |
+| Settings | `ui/old/screens/settings/SettingsScreen.kt` + `components/` | `SettingsViewModel` | Тема, Backup, Rate app, Share app, About |
+| Backup & Restore | `ui/old/screens/backup/BackupScreen.kt` + `components/` | `BackupViewModel` | Google Sign-In, проверка бэкапа, создание, восстановление, управление аккаунтом |
+| About App | `ui/old/screens/aboutapp/AboutAppScreen.kt` | `AboutAppViewModel` | Версия, feedback по email, OSS-лицензии, privacy policy. Новый вид — `ui/screens/about` |
+| Privacy Policy | `ui/old/screens/aboutapp/privacypolicy/PrivacyPolicyScreen.kt` | `PrivacyPolicyViewModel` | WebView с политикой конфиденциальности |
 
 Особенности Wish List:
 
@@ -326,8 +335,9 @@ iosApp/WishApp/
 `shared/src/commonMain/kotlin/.../domain/entity/`
 
 - `WishEntity` — `id`, `title`, `link`, `links`, `comment`, `isCompleted`,
-  `createdTimestamp`, `updatedTimestamp`, `position`, `tags`, `images`.
-- `TagEntity` — `id`, `title`.
+  `createdTimestamp`, `updatedTimestamp`, `position`, `tags`, `images`,
+  `completedTimestamp`, `shownTagId`.
+- `TagEntity` — `id`, `title`, `color: TagColor`.
 - `ImageEntity` — `id`, `wishId`, `rawData: ByteArray`.
 - `TagWithWishCount` — тег + количество текущих (невыполненных) желаний.
 - `WishSortMode` — режим сортировки.
@@ -357,13 +367,32 @@ iosApp/WishApp/
   (`id`, `wishId`): байты читаются по `id` через `getImageRawData`, в списках их не держим.
 - Имя БД: `Config.DATABASE_NAME = "ru_vitaliy_belyaev_wishapp.db"`.
 
+Поля редизайна (схема 4) ставит `shared`, а не экран: старый вид пишет в ту же базу.
+
+- `Tag.color` — имя тона (`TagColor`). Новый ярлык получает самый редкий цвет, дальше цвет
+  от названия не зависит.
+- Дубли ярлыков запрещены: названия сравниваются через `normalizeTagTitle` (`trim().lowercase()`
+  в Kotlin, SQLite `lower()` не знает кириллицу). `insertTag` с занятым названием возвращает id
+  существующего ярлыка, `updateTagTitle` возвращает `false` и ничего не меняет.
+- `Image.position` — порядок фото в хотелке, главное первое. Новые фото встают в конец.
+- `WishTagRelation.isShown` — ярлык, выбранный «Показывать на карточке». Без выбора показан
+  первый добавленный (меньший `rowid` связи), его считает `TagMapper.shownTagId`.
+- `Wish.completedTimestamp` — когда отмечено «Сбылось», «Снова хочу» обнуляет. У старых
+  сбывшихся `NULL`: настоящей даты нет.
+
 ### 8.3 Миграции
 
 - Миграции лежат в `shared/src/commonMain/sqldelight/.../database/migrations/*.sqm`.
-- Snapshot-файлы: `shared/src/commonMain/sqldelight/databases/1.db`, `2.db`, `3.db`.
+- Snapshot-файлы: `shared/src/commonMain/sqldelight/databases/1.db` … `4.db`.
 - В `shared/build.gradle.kts` включён `verifyMigrations = true`.
-- `DatabaseMigrator.updateWishPositionsAfterMigrationFrom1To2` — пример
-  data-миграции, вызывается через `AfterVersion(1)` на Android и iOS.
+- Data-миграции на Kotlin перечислены в `DatabaseMigrator.afterVersionCallbacks`, их берут
+  драйверы Android и iOS. `AfterVersion(N)` срабатывает после `N.sqm`, то есть после
+  перехода с версии N на N+1:
+  - `AfterVersion(1)` — `updateWishPositionsAfterMigrationFrom1To2`;
+  - `AfterVersion(3)` — `mergeDuplicateTagsAfterMigrationFrom3To4`, слияние «Дом» и «дом».
+- Индексы в `bindLong`/`bindString` в SQLDelight 2 начинаются с 0.
+- Тесты миграций: `shared/src/commonTest/.../DatabaseMigrationTest.kt`, база в памяти,
+  старая схема создаётся в тесте.
 
 **Если меняешь схему:**
 
@@ -371,7 +400,8 @@ iosApp/WishApp/
 2. Добавь `.sqm` с `ALTER TABLE ...`.
 3. Обнови snapshot (`databases/N.db`) через Gradle/SQLDelight.
 4. Пробегись по мапперам (`WishMapper`, `TagMapper`, `ImageMapper`) и всем запросам.
-5. Проверь миграцию на обеих платформах.
+5. Добавь тест в `DatabaseMigrationTest` и прогони `./gradlew :shared:allTests`.
+6. Проверь миграцию на обеих платформах.
 
 ### 8.4 Слои данных
 
@@ -390,22 +420,26 @@ iosApp/WishApp/
 
 Используется **Navigation 3**:
 
-- `navigation/Routes.kt` — `@Serializable` `NavKey`-классы:
+- `navigation/old/Routes.kt` — `@Serializable` `NavKey`-классы:
   `MainRoute`, `WishDetailedRoute`, `SettingsRoute`, `BackupAndRestoreRoute`,
   `AboutAppRoute`, `PrivacyPolicyRoute`, `EditTagRoute`, `WishTagsRoute`,
   `WishImagesViewerRoute`.
-- `navigation/Navigation.kt` — `NavDisplay` + `entryProvider`, здесь собираются экраны.
-- `navigation/NavigationState.kt` — back stack-и, сохранение состояния.
-- `navigation/Navigator.kt` — `navigate()` / `goBack()`.
+- `navigation/old/Navigation.kt` — `NavDisplay` + `entryProvider`, здесь собираются экраны.
+- `navigation/old/NavigationState.kt` — back stack-и, сохранение состояния.
+- `navigation/old/Navigator.kt` — `navigate()` / `goBack()`.
 
 Правило: для нового экрана добавь `NavKey`, `entry<>` в `Navigation.kt` и
 навигационный callback в нужный экран.
 
 Глубокие ссылки:
 
-- `AppActivity` ловит `Intent.ACTION_SEND` с `text/plain`;
-- валидирует URL и открывает `WishDetailedRoute(wishLink = ...)`;
-- `onNewIntent` обрабатывает повторный шаринг без перезапуска.
+- `AppActivity` ловит `Intent.ACTION_SEND` с `text/plain`, а также `ACTION_SEND` и
+  `ACTION_SEND_MULTIPLE` с `image/*`;
+- разбирает тему и текст через `SharedTextParser` (`shared`). Старый вид открывает
+  `WishDetailedRoute.fromSharedDraft(...)`, новый — шторку новой хотелки поверх списка;
+  если шторка уже открыта, присланное дополняет её (`NewWishDraft.withShared`);
+- `AppActivity` в режиме `singleTask`: окно всегда одно, повторный шаринг приходит
+  в `onNewIntent`. С `singleTop` шеринг из браузера открывал новое окно в задаче браузера.
 
 ### iOS
 
@@ -487,7 +521,7 @@ Hilt-модулем. Не пытайся «починить» это, не ра�
 - `domain/use_case/RestoreBackupUseCase.kt`
 - `domain/use_case/GetExistingBackupInfoUseCase.kt`
 - `domain/use_case/NeedToShowRestoreUseCase.kt`
-- `ui/screens/backup/BackupViewModel.kt`
+- `ui/old/screens/backup/BackupViewModel.kt`
 
 Как работает:
 
@@ -501,8 +535,17 @@ Hilt-модулем. Не пытайся «починить» это, не ра�
   отклоняется, текущая база не трогается, на экране бэкапа снэкбар «Обновите приложение»
   с кнопкой в Google Play. Файл без заголовка SQLite тоже отклоняется. Версии до 2.1
   редизайна (1.9.0 и раньше) такой проверки не имеют.
-- Восстановление: скачивает файл, удаляет текущую БД, записывает новую, затем
-  приложение перезапускается через 3 секунды.
+- Восстановление (`RestoreBackupUseCase`, с 20 ноября 2026): копия скачивается во временный
+  файл `<база>.restore` рядом с базой, проверяется (заголовок и версия схемы, потом
+  `SqliteBackupFileVerifier`: открытие только на чтение и `PRAGMA quick_check`) и встаёт на место
+  базы одним `rename()` в той же папке. До переименования старая база цела: обрыв скачивания,
+  нехватка места, битая копия только удаляют временный файл. После переименования удаляются
+  `-journal`, `-wal`, `-shm` прежней базы, затем приложение перезапускается через 3 секунды.
+  Открытое соединение до перезапуска пишет в прежний, уже отвязанный файл. Тест —
+  `RestoreBackupUseCaseTest`.
+- Причина ошибки копии (`BackupFailureReason`): нет сети, в Drive нет места, нет доступа
+  (не вошли или доступ отозван), другое. Ищется по цепочке `cause`, от неё зависит текст
+  ошибки на экране нового вида.
 - Флаги в DataStore:
   - `KEY_IS_BACKUP_WAS_CREATED`
   - `KEY_IS_RESTORE_FROM_BACKUP_WAS_SUCCEED`
@@ -552,6 +595,22 @@ Hilt-модулем. Не пытайся «починить» это, не ра�
 2. Вызови `analyticsRepository.trackEvent(MyEvent(...))` из ViewModel.
 3. Для screen show используй существующий паттерн `trackScreenShow`.
 
+Новый вид шлёт события по документу «Аналитика Хотелок» (Claude Docs). Их имена строками,
+событие одно — `NewLookEvent(name, params)` из `action_events/NewLookEvents.kt`, там же
+`Error Shown`, `imagesSelectedEvent` и `tagCreatedEvent`. Список шлёт через `WishListTracker`:
+он добавляет каждому событию `tab`, `layout` и `list_size` и держит то, что живёт дольше
+события (визит на раздел, глубина прокрутки, длительность поиска и шторки ярлыков). События,
+о которых знает только экран (меню, шторки, прокрутка), приходят в ViewModel как `ListUiEvent`.
+Значения параметров пиши явными строками (`when` или `storedValue`), а не из имён классов:
+R8 в релизе их переименует. `FirebaseEventNamesTest` проверяет, что все имена, вместе с собранными на экранах,
+годятся для Firebase и не склеиваются. Свойства пользователя собирает
+`UpdateAnalyticsUserPropertiesUseCase`: `ui_look` — настоящий вид (им же помечены падения
+в Crashlytics), `user_kind`, `color_mode`, `list_layout`, `device_type` (`phone`, `tablet`,
+`foldable` из `DeviceType`: шарнир — складной, иначе `sw600dp` — планшет) и счётчики. События
+перехода (`Look Changed` с `source` settings, tour, compare_sheet; `Look Tour - …`, `Compare Sheet - Opened`,
+`Compare Sheet - Closed` с `via` keep или dismiss, `Settings Screen - Show Tips Clicked`) шлёт
+`AppActivityViewModel`, `InApp Review Requested` — с `trigger` и `positive_actions`.
+
 ### iOS
 
 - `Domain/Analytics/Analytics.swift` — `WishAppAnalytics.logEvent(...)`.
@@ -572,12 +631,178 @@ iOS `Wish List Screen - Show` с другим набором параметро�
   `values-fr`, `values-pt`.
 - Строки: `app/src/main/res/values*/strings.xml`.
 - Названия приложения: `app_name.xml`.
-- Тема: `ui/theme/WishAppTheme.kt`.
+- Тема прежнего вида: `ui/old/theme/WishAppTheme.kt`.
   - `Theme.SYSTEM / DARK / LIGHT`;
   - на Android 12+ используются dynamic colors (Material You);
   - выбранная тема хранится в DataStore.
+- Тема нового вида: `ui/theme/AppTheme.kt`, цвета из токенов дизайн-системы, «Хурма» на всех версиях.
+  - Настройка «Как обои» (`KEY_WALLPAPER_COLORS`, Android 12+): схема из обоев, тона `paper-*`
+    и «Сбылось» подстраиваются под `primary` обоев одним поворотом, посчитанным по светлой теме.
+  - Шрифты Onest и Unbounded лежат статическими файлами в `res/font`. Их лицензии OFL
+    дописываются в экран лицензий задачей в `app/build.gradle.kts`, тексты в `app/licenses/`.
+  - Значки Material Symbols Rounded: `res/drawable/ic_ms_*`, залитые варианты `*_filled`.
+- Вид по умолчанию новый, классический — если человек сам его выбрал (`resolveUiLook` в
+  `domain/model/UiLook.kt`, выбор в DataStore `KEY_UI_LOOK`). Флагов и Remote Config нет: убрать
+  классический вид — отдельный релиз. Выбор есть в настройках обоих видов. В старых настройках это
+  пункт «Вид приложения · Классический» с меткой «Новое» и окно сравнения с ползунком «Было / Стало»
+  (`ui/screens/look`, код нового вида, вызванный из `ui/old`).
+- Тур нового вида (часть 2.12) — `WishListTour.kt`: затемнение с вырезом вокруг кнопки и карточка
+  с подсказкой, касания до списка не доходят. Цели (меню, поиск, плюс, «Ярлыки», первая карточка)
+  пишут свои границы в `TourTargets` через `Modifier.tourTarget`. Какой тур, решает
+  `AppActivityViewModel.lookTour`: обновившимся (`user_kind = updated`) про изменения, последним
+  шагом «Вернуть прежний / Оставить новый»; новой установке — без отсылок к прошлому, он же из
+  «Показать подсказки» в настройках. `user_kind` пишется в DataStore один раз, на первом запуске:
+  `updated`, если приложение ставили поверх старой версии (`PackageInfo.lastUpdateTime >
+  firstInstallTime`), иначе `new_install` (`domain/model/LookTour.kt`). После удаления и новой
+  установки времена совпадают, человек считается новой установкой. Пройденный
+  или закрытый тур (`KEY_LOOK_TOUR_DONE`) сам больше не открывается. В debug-сборке в новых настройках есть «Тур перехода заново (debug)»:
+  сбрасывает этот флаг, и тур идёт сам, как при первом открытии, без очистки данных. UI-тесты закрывают его в
+  `WishListUiTest` (`closeLookTour`), тест самого тура — `LookTourTest`.
+- Запрос оценки (Google Play in-app review) общий для обоих видов: `PositiveActionRecorder` считает
+  положительные действия в прежних ключах DataStore и помнит последнее (`trigger` события).
+  +1 дают создание хотелки, «Сбылось» с экрана хотелки, массовое «Сбылось» (одно на действие),
+  новый ярлык и шеринг текстом или PDF. Каждое 5-е действие просит оценку (`isReviewRequestDue`:
+  запрос не теряется, если счётчик ушёл дальше кратного). Запрос ждёт, пока закроются шторки
+  (`WishSheet`), панель новой хотелки, меню «Поделиться», тур и снэкбар с «Вернуть»: они держат
+  его через `BlockReviewWhile` (`ui/core/review`), и ещё 800 мс после.
+- Настройки нового вида — `ui/screens/settings` (`SettingsRoute` в `AppNavigation`), часть 2.7:
+  «Вид приложения» плитками одной высоты со снимками 108 × 150 dp (`res/drawable-nodpi/look_preview_*`
+  английские для всех языков, `drawable-ru-nodpi` русские; светлые и `_dark` по теме приложения), тема тремя сегментами (`KEY_THEME`, общая с прежним видом), цвет «Хурма»
+  или «Как обои» (`KEY_WALLPAPER_COLORS`, блок только на Android 12+), «Данные» и
+  «О приложении». Снимки снимает `screenshots/LookPreviewSnapshots` (демо-хотелки по-русски
+  и по-английски, Android 13+) дважды, со светлой и тёмной темой эмулятора. Перед этим demo mode
+  статус-бара: `clock -e hhmm 1200`, `battery -e level 100 -e plugged false`, `network -e wifi show
+  -e level 4 -e fully true -e mobile hide -e airplane hide -e nosim hide -e satellite hide`,
+  `notifications -e visible false` (без `fully true` и `mobile hide` видно два значка Wi-Fi с «!»).
+  Затем `cwebp -q 85 -crop 0 0 1080 1500 -resize 756 1050` (Pixel 7; размер под окно сравнения 216 × 300 dp, плитки берут те же файлы). Под «Резервной копией» — дата последней
+  копии: что проверено в этом запуске (`CurrentBackupInfoHolder.knownInfo`), иначе запомненная
+  (`KEY_LAST_BACKUP_AT`); без аккаунта даты нет. Если копию в этом запуске не проверяли,
+  настройки тихо спрашивают Drive сами (`SettingsViewModel`). Шапка плавающая, как на главной: «назад» в круглой капсуле, подложка
+  проявляется с прокруткой; заголовок обычного размера (`Typography.pageTitle`, 22 sp) при
+  прокрутке гаснет и возвращается у верха экрана. Это общая шапка вложенных экранов
+  `components/header/PageHeader`, рядом `FloatingHeader.kt` с общими для всех шапок частями
+  (затемнение у статус-бара, капсула, высоты). У экрана свой фон для предиктивного «назад».
+  Смена темы и цвета расходится кругом от нажатой кнопки (`components/reveal/ThemeReveal`):
+  корень нового вида (`NewLookRoot`) рисуется через слой, перед сменой экран снимается в
+  картинку, тема меняется сразу, а снимок старой поверх открывается растущим кругом. Если вид
+  не меняется (например, «Авто» вместо «Тёмной» при тёмной системе), анимации нет. Значки
+  статус-бара переключаются, когда круг доходит до верха (`AppTheme(holdSystemBars)`). «Классический»
+  меняет вид всего приложения через `AppActivityViewModel.onUiLookChosen`.
+- «О приложении», политика и лицензии нового вида — `ui/screens/about`, часть 2.10. «О приложении»
+  (`AboutAppRoute`): значок из слоёв адаптивного значка (фон и знак, видна середина 72 из 108 dp),
+  название, версия, карточка «Открытый код» на `paper-mint`, «Написать разработчикам», «Лицензии»
+  и «Политика». Политика (`PrivacyPolicyRoute`) — страница сайта в WebView под `PageHeader`; ошибка
+  главной страницы (нет сети, ответ от 400) показывает «Политика не открылась» с «Повторить», и до
+  «Повторить» WebView-страницу ошибки не показываем. Лицензии (`LicensesRoute`, `LicenseRoute(name)`) —
+  свой список вместо `OssLicensesMenuActivity`: `OpenSourceLicenses` читает `third_party_license_metadata`
+  и `third_party_licenses` от `oss-licenses-plugin` (смещения в байтах), повторы по названию убирает,
+  кэширует на процесс; ссылки в тексте открываются в браузере. Лицензии шрифтов туда дописывает сборка.
+  Прежний вид по-прежнему открывает `OssLicensesMenuActivity`. После 2.10 у навигации нового вида
+  экранов прежнего вида не осталось.
+- Резервная копия нового вида — `ui/screens/backup` (`BackupAndRestoreRoute`), часть 2.9, вход из
+  настроек и из пустого списка. Сверху карточка статуса (не вошли, проверяем, не удалось проверить,
+  копии нет, есть копия и здесь её не восстанавливали, всё в сохранности, сохраняем), ниже
+  «Другие действия» и «Аккаунт»; «Возвращаем данные» на весь экран, «назад» на нём не работает.
+  Окна подтверждения только для замены данных и новой копии поверх невосстановленной. «i» в шапке
+  (`PageHeader(action)`) открывает шторку «Как работает копия». Ошибки — снэкбаром с «Повторить»,
+  текст по причине; копия из более новой версии — снэкбар с «Обновить», висит до закрытия. Логика
+  та же, что у прежнего `ui/old/screens/backup`: use case'ы общие. Карточка и блок под ней меняются
+  через `AnimatedContent` (растворение и плавная высота), «Проверяем копию» держится не меньше
+  0,5 с. Ответ о копии (и «копии нет») держит `CurrentBackupInfoHolder` до конца процесса: экран
+  открывается без запроса в Drive, заново — «Обновить»; при выходе, отвязке и отозванном доступе
+  `clear()`. Аккаунт — шапка блока с аватаром (фото Google через Coil, иначе первая буква), имя
+  и почта, не строка-действие; сервис в шапке не называем, Google Drive упомянут в карточках
+  статуса и в «Отвязать аккаунт». Профиль (фото) просим только при входе вручную: тихий вход с новой областью не
+  прошёл бы у вошедших раньше.
+- Управление ярлыками нового вида — `ui/screens/tags` (`TagsManageRoute`), часть 2.8, вход из
+  настроек и из шторки ярлыков. Поиск «Найти или создать» с «Создать «…»», если точного совпадения
+  нет (кружок строки — цвет, который даст `insertTag`). Название меняется на месте и сохраняется
+  по галочке, «Готово», «назад», правке поиска или переходу к другому ярлыку; занятое название
+  `shared` не пропускает, экран показывает «Такой ярлык уже есть». Кружок открывает цвета
+  `paper-*`. Удаление без окна: `TagDeleteQueue` (синглтон, как `WishWriteQueue`) прячет ярлык,
+  пока висит снэкбар «Вернуть», и удаляет из базы, когда снэкбар ушёл сам, даже если экран уже
+  закрыт. Шторка ярлыков списка тоже не показывает спрятанные (`observeVisibleTags`). Прежний
+  экран `EditTagsScreen` из нового вида больше не открывается.
+- «Сбылось!» на весь экран (`ui/components/celebration/CameTrueCelebration.kt`). Праздник живёт в
+  `AppNavigation` поверх `NavDisplay`, поэтому экран хотелки уходит на список под ним, ничего не
+  дожидаясь, а касаний он не держит: «Вернуть» в снэкбаре нажимается сразу. С экрана хотелки:
+  затемнение `#140C08` 0,8, кружок `tertiary` вырастает с поворотом и становится каплей, «Сбылось!»
+  (строка `celebration_came_true`) и подпись хотелки (`WishScreenResult.label`), конфетти из
+  кружка тремя волнами (60, 40 и 30 штук через 0,55 с), капля вздрагивает на каждой; затемнение
+  гаснет к 2,7 с, последние конфетти к 3,4 с (по просьбе автора праздник одной хотелки длиннее
+  макета вдвое). Из режима выбора только одна волна конфетти из центра, около 1,4 с, один раз на всех.
+  Тактильный отклик `Confirm` всегда, при отключённых в системе анимациях
+  (`ANIMATOR_DURATION_SCALE` 0) праздника нет. Цвета конфетти постоянные, из макета.
+- Холодный старт: заставка «Загаданное сбылось» (Android 12+: значок рисуется
+  `AnimatedVectorDrawable` `splash_icon_animated`: значок виден с первого кадра и растёт из значка
+  на рабочем столе, за 500 мс верхняя точка увеличивается и в ней рисуется галочка «Сбылось»;
+  ниже — неподвижный `splash_icon_static`). Стартовое окно одно на оба вида (`values/splash.xml`), его видят все, в том
+  числе в прежнем виде. Значок приложения «Среднее» (выбран 24 ноября 2026 вместо «Спелой»): фон
+  `drawable/ic_launcher_background` (градиент `#DB7031` → `#942C10`), фон заставки `#B84E21` — середина
+  этого градиента, знак `ic_launcher_foreground`; значки для Android 7 в `mipmap-*` и
+  `ic_launcher-playstore.png` отрисованы из тех же слоёв. Выход в `AppActivity.playSplashExit`: значок
+  ждёт только конца галочки (не дольше 500 мс от появления заставки), без паузы увеличивается в 1,2
+  раза и гаснет вместе с фоном за 200 мс. Других задержек нет. Debug-сборка холодно стартует
+  2–3 с, сборка `autotest` (R8) около 0,4 с, скорость запуска меряй на ней. Хотелок заставка не
+  ждёт: на Android 12+ они грузятся, пока рисуется значок, ниже 12 неподвижная заставка ждёт их не
+  дольше 300 мс (`ReportDrawnWhen` в списке и `fullyDrawnReporter`). Не успели — список показывает
+  заготовки карточек (`WishListSkeleton`).
 - Для изображений экрана просмотра принудительно включается тёмная тема
-  (`NavigationState.currentRoute is WishImagesViewerRoute` → `Theme.DARK`).
+  (`NavigationState.currentRoute is WishImagesViewerRoute` → `Theme.DARK`). Это прежний вид.
+- Просмотр фото нового вида — `ui/screens/photos` (`PhotoViewerRoute` в `AppNavigation`),
+  чёрный в любой теме. Показывается слоем: метаданные `OverlaySceneStrategy.overlay()` дают
+  `OverlayScene`, хотелка под ним остаётся отрисованной, как под диалогом. Поэтому при свайпе
+  фон гаснет и сквозь него видна хотелка. Навигация убирает слой сразу, вход и выход
+  просмотр анимирует сам (`ViewerTransition`) и только потом снимает запись. Фото вырастает
+  из своего места на хотелке и сжимается обратно, как в Telegram: `PhotoHeroLink` из
+  `AppNavigation` передаёт просмотру место фото хотелки, а хотелке — открытое фото. Хотелка
+  листается за просмотром. Тень и кнопки над фото она прячет сразу, как фото начало расти, и
+  проявляет после сжатия. Само фото прячет, только когда просмотр открылся целиком: во время
+  входа под растущим фото темнеет оно, а не мелькает фон шапки. Блок кнопок с запасом снизу
+  под тень: полупрозрачный слой рисуется в буфер своего размера и обрезал бы её. Переход рисует `ViewerHeroLayer` картинкой из кэша хотелки
+  (`heroCacheKey`), от обрезки по фото хотелки до фото целиком. Если места нет, просмотр
+  проявляется и гаснет, а свайп уносит фото за край. «Назад» — `BackHandler` без
+  предиктивной анимации, как в Telegram и Google Фото: жест ничего не двигает, на отпускание
+  фото сжимается в хотелку. Зум — telephoto. Свайп свой (`draggable` по вертикали в `ViewerPage`):
+  фото едет только вверх или вниз, не уменьшается, фон гаснет. За 15% высоты или при броске
+  быстрее 1000 dp/с просмотр закрывается, фото сжимается в хотелку, иначе пружинит назад. Пока фото
+  увеличено, свайп выключен. Сдвиг пишется прямо из жеста, а отпускание идёт своей корутиной:
+  иначе опоздавший кадр жеста отменял анимацию и фото застывало. Если фото некуда сжиматься,
+  оно улетает со скоростью пальца, но не быстрее 240 и не дольше 380 мс. Нажатие прячет кнопки и статус-бар
+  (`WindowInsetsControllerCompat`), навигация остаётся, как в Telegram: «домой» и «назад»
+  с края работают с первого жеста. Листают по центру, края — системный «назад». Сверху плавное затемнение
+  от самого края экрана, вместе со статус-баром, как в Google Фото.
+  «Сделать главным» — `ImagesRepository.setMainImage` в `shared`, главное фото первое
+  по `Image.position`. Удаление с «Вернуть» прячет фото в `WishWriteQueue.hiddenImages`, пока
+  виден снэкбар, и удаляет из базы, когда снэкбар ушёл: удаление переживает сам просмотр.
+  Любой снэкбар с «Вернуть» по умолчанию висит 6 секунд (`AppSnackbarHost`), своё время —
+  `AppSnackMessage.durationMillis`.
+- Шеринг нового вида (часть 2.6). Текст — `ShareText` в `shared`: заголовок отделяет «Сбылось»
+  («Вот мой список хотелок:», «Вот что у меня сбылось:», одна хотелка — «Вот что я хочу:»).
+  Ярлык не называется ни в заголовке, ни у пунктов: какие ярлыки у человека, получателю знать
+  незачем. Часть списка берёт заголовок своего раздела. Ссылки при отправке без
+  `utm_*`, `gclid`, `fbclid`, `yclid` (`ShareLinkCleaner`), в хотелке остаются как есть. Хотелка
+  без названия получает первую строку комментария, домен ссылки или «Фото» (`ShareItem`).
+  Формат текста переключает `ShareText.COMPACT`: компактный (пункты через пустую строку, комментарий
+  и ссылки сразу под названием, ссылки без `https://` и `www.`, в конце «Сделано в Хотелках») или
+  прежний, с чертами между пунктами. Прежний вид и iOS по-прежнему на `ShareWishListTextGenerator`. PDF — `utils/WishListPdf`: листы
+  A4, всегда светлые, рисуются прямо на холсте по пункту. Все фото целиком, без обрезки: главное
+  слева от текста, остальные рядами под ним; каждое декодируется уменьшенным перед отрисовкой
+  и сразу освобождается. Пункты пронумерованы. Домен ссылки и полная ссылка мелко под ним, подчёркнутая;
+  обе нажимаются: `PdfDocument` ссылок не умеет, поэтому `utils/PdfLinks` дописывает их в конец готового
+  файла (пометки `/Link` на листах, новая таблица `xref` со ссылкой `/Prev`); не разобрал файл —
+  PDF уходит без нажимаемых ссылок. Внизу листа строка «Сделано в Хотелках», без значка.
+  «Картинкой» — `utils/WishListCover`: квадрат 1080 × 1080 (превью в WhatsApp квадратное, в Telegram
+  близко к нему), всегда светлая, первые четыре хотелки сеткой два на два, фото целиком
+  на подложке, внизу «и ещё N». Весь
+  текст списка уходит подписью к картинке одним `ACTION_SEND` (`createShareImageWithTextIntent`);
+  файл в `files/share_image`, прежний удаляется. Одна хотелка с фото из её «⋮» уходит так же:
+  квадрат с её названием и фото (одно на всё место, два рядом, три и больше — главное слева,
+  два справа, «+N» на последнем), текст подписью (`WishListSharer.wishIntent`). Без фото
+  или если картинка не собралась — только текст. Пока PDF или картинка собираются, меню ждёт
+  (`WishListViewModel.preparingShare`). Окно «Поделиться» собирает
+  `WishListSharer` с контекстом приложения, а запускает экран по событию `WishListEvent.Share`.
+  Прежний вид по-прежнему на `ShareWishListPdfGenerator`.
 
 ### iOS
 
@@ -679,10 +904,10 @@ open iosApp/WishApp.xcodeproj
 
 ### Добавить Android-экран
 
-1. Создай пакет в `ui/screens/<name>/`.
+1. Создай пакет в `ui/old/screens/<name>/`.
 2. Добавь `<Name>Screen.kt` и `<Name>ViewModel.kt` (наследник `BaseViewModel`).
-3. Добавь `@Serializable data object/class <Name>Route : NavKey` в `navigation/Routes.kt`.
-4. Зарегистрируй `entry<<Name>Route>` в `navigation/Navigation.kt`.
+3. Добавь `@Serializable data object/class <Name>Route : NavKey` в `navigation/old/Routes.kt`.
+4. Зарегистрируй `entry<<Name>Route>` в `navigation/old/Navigation.kt`.
 5. Добавь строки в `res/values*/strings.xml`.
 6. Если нужен экран-показ — добавь analytics-событие и `trackScreenShow`.
 
@@ -739,8 +964,14 @@ open iosApp/WishApp.xcodeproj
   - закомментированные участки в `UseCaseProvideModule`, Firebase на iOS.
 - **Две DI-системы:** Hilt на Android, Koin в `shared`/iOS. Android не вызывает Koin.
 - **`Pods/` не в git** — iOS-зависимости через SPM.
-- **Тестов мало:** `shared` — `LinksAdapterTest`, `app` — `BytesSizeFormatterTest`,
-  `WishDetailedViewModelTest`, `DatabaseRepositoryDeleteTest` и `SmokeTest`. Не полагайся на тесты как на полное покрытие.
+- **Тестов мало:** `shared` — `LinksAdapterTest`, `DatabaseMigrationTest`,
+  `DatabaseRepositoryRulesTest`, `app` — `BytesSizeFormatterTest`,
+  `WishDetailedViewModelTest`, `DatabaseRepositoryDeleteTest`, `SmokeTest` и `NewLookSmokeTest` (успешный
+  сценарий в классическом и новом виде, идут и на `autotest`), `WishListScreenTest`,
+  `NewWishSheetTest` и `WishScreenTest` (UI-тесты экрана списка, шторки новой хотелки и экрана
+  хотелки в новом виде, общая основа `WishListUiTest`: вкладки, шторки, меню, поиск, прокрутка,
+  «назад», создание хотелки, «Сбылось» и удаление с «Вернуть»;
+  только debug, снимки экрана в `app/build/wishlist-test-screenshots`). Не полагайся на тесты как на полное покрытие.
 - **Release-подпись:** в `app/build.gradle.kts` для release используется тестовый
   keystore (`test_keystore`, пароль `notasecret`). Это не production-подпись.
 - **Секреты:** `apikey.properties`, `local.properties` и keystore не коммить.
@@ -754,10 +985,19 @@ open iosApp/WishApp.xcodeproj
   Проверка на каждом `onStart`, то есть и при развороте из фона. Предложение, если новая версия
   известна устройству не меньше суток, следующее не раньше чем через 5 дней
   (`KEY_UPDATE_PROMPT_SHOWN_AT` в DataStore). После согласия — снэкбар «скачивается в фоне».
-  Скачанное обновление — снэкбар «Перезапустить» на главном экране: держится, пока его не закроют
-  крестиком или не перезапустят (`AppActivityViewModel.isUpdateReadyToInstall`), обычные сообщения
-  его ненадолго вытесняют. Работает только у установки из Google Play.
-  Жёсткий режим и настройки через Remote Config запланированы с редизайном.
+  Скачанное обновление — снэкбар «Обновление загружено · Перезапустить»
+  (`AppActivityViewModel.isUpdateReadyToInstall`). В прежнем виде он на главном экране и закрывается
+  крестиком. В новом — на любом экране, это `sticky` в `CollectAppSnackMessages`
+  (`AppRoot.rememberUpdateReadySnack`), закрывается смахиванием. В обоих видах держится, пока его не
+  закроют или не перезапустят, обычные сообщения его только прячут. Закрытый в этом запуске больше не
+  появляется. UI-тест `WishListScreenTest.updateSnackbarStaysUntilSwipedAway`.
+  Снэкбар с «Вернуть» переживает пересоздание активити (поворот, смена темы системы или языка):
+  если показ прервался, а активити `isChangingConfigurations`, `CollectAppSnackMessages` не
+  подтверждает действие, а кладёт сообщение в `AppActivityViewModel.snackCarryOver`, и новый хост
+  показывает его первым, с полным сроком. Колбэки сообщений ведут во ViewModel, поэтому работают
+  и после пересоздания. UI-тест `WishListScreenTest.undoSnackbarSurvivesActivityRecreation`.
+  Работает только у установки из Google Play.
+  Жёсткого режима нет, Remote Config в приложении нет.
 - **`WishDetailedViewModel`** создаёт пустое желание сразу; не забывай про очистку
   пустых записей при выходе.
 - **Snackbar на главном экране** приходит из `AppActivityViewModel.showSnackOnMainFlow`.
@@ -775,11 +1015,11 @@ open iosApp/WishApp.xcodeproj
 | Точка входа Android | `app/src/main/java/ru/vitaliy/belyaev/wishapp/ui/AppActivity.kt` |
 | Application Android | `app/src/main/java/ru/vitaliy/belyaev/wishapp/WishApplication.kt` |
 | Точка входа iOS | `iosApp/WishApp/WishApp.swift` |
-| Навигация Android | `app/.../navigation/Navigation.kt`, `Routes.kt`, `Navigator.kt` |
+| Навигация Android | `app/.../navigation/old/Navigation.kt`, `Routes.kt`, `Navigator.kt`; новый вид `navigation/AppNavigation.kt` |
 | Навигация iOS | `iosApp/WishApp/Navigation/NavigationModel.swift` |
-| Главный экран Android | `app/.../ui/screens/wish_list/WishListScreen.kt` |
+| Главный экран Android | `app/.../ui/old/screens/wish_list/WishListScreen.kt` |
 | Главный экран iOS | `iosApp/WishApp/View/Main/Components/MainContentView.swift` |
-| Карточка желания Android | `app/.../ui/screens/wishdetailed/WishDetailedScreen.kt` |
+| Карточка желания Android | `app/.../ui/old/screens/wishdetailed/WishDetailedScreen.kt` |
 | Карточка желания iOS | `iosApp/WishApp/View/WishDetailed/WishDetailedView.swift` |
 | Схема БД | `shared/src/commonMain/sqldelight/.../*.sq` |
 | Миграции | `shared/src/commonMain/sqldelight/.../migrations/*.sqm` |
@@ -793,7 +1033,7 @@ open iosApp/WishApp.xcodeproj
 | Бэкап iOS | `iosApp/WishApp/View/Backup/` |
 | Аналитика Android | `app/.../domain/model/analytics/`, `app/.../data/repository/analytics/` |
 | Аналитика iOS | `iosApp/WishApp/Domain/Analytics/` |
-| Тема Android | `app/.../ui/theme/WishAppTheme.kt` |
+| Тема Android | `app/.../ui/old/theme/WishAppTheme.kt`, новый вид `app/.../ui/theme/AppTheme.kt` |
 | Строки Android | `app/src/main/res/values*/strings.xml` |
 | Строки iOS | `iosApp/WishApp/Resources/{en,ru}.lproj/Localizable.strings` |
 | Версии зависимостей | `gradle/libs.versions.toml` |

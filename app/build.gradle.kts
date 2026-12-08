@@ -19,7 +19,7 @@ val amplitudeApiKey = "AMPLITUDE_API_KEY"
 val apikeyProperties = readProperties("../apikey.properties")
 val amplitudeApiKeyValue = apikeyProperties.getStringOrDefault(
     key = amplitudeApiKey,
-    default = ""
+    default = "",
 )
 
 kotlin {
@@ -38,8 +38,12 @@ android {
         applicationId = "ru.vitaliy.belyaev.wishapp"
         minSdk = 24
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.9.1"
+        versionCode = 27
+        versionName = "2.0.0"
+
+        // Страница в Google Play всегда у релизного id: у debug и autotest к нему добавлен суффикс,
+        // и ссылка из такой сборки вела бы на несуществующую страницу
+        buildConfigField("String", "STORE_APP_ID", "\"$applicationId\"")
 
         // Страница в Google Play всегда у релизного id: у debug и autotest к нему добавлен суффикс,
         // и ссылка из такой сборки вела бы на несуществующую страницу
@@ -209,7 +213,10 @@ dependencies {
 
     // Work with images
     implementation(libs.coilKt.coilCompose)
+    // Фото аккаунта Google на экране копии: Coil 3 без этого модуля не грузит по сети
+    implementation(libs.coilKt.coilNetworkOkhttp)
     implementation(libs.saket.telephoto.zoomableImageCoil)
+    implementation(libs.reorderable)
 
     // Flexbox
     implementation(libs.google.android.flexbox)
@@ -254,4 +261,29 @@ fun Properties.getStringOrDefault(key: String, default: String): String {
 
 fun VariantDimension.stringConfigField(name: String, value: String) {
     buildConfigField("String", name, "\"$value\"")
+}
+// Шрифты лежат в res/font, а не в зависимостях, поэтому плагин лицензий их не видит.
+// Дописываем их лицензии в файлы, которые он генерирует для OssLicensesMenuActivity.
+val fontLicenses = mapOf(
+    "Onest" to file("licenses/OFL-Onest.txt"),
+    "Unbounded" to file("licenses/OFL-Unbounded.txt"),
+)
+tasks.matching { it.name.endsWith("OssLicensesTask") }.configureEach {
+    inputs.files(fontLicenses.values)
+    doLast {
+        val licensesFiles = outputs.files.flatMap { output ->
+            output.walkTopDown().filter { it.name == "third_party_licenses" }.toList()
+        }
+        licensesFiles.forEach { licensesFile ->
+            val metadataFile = File(licensesFile.parentFile, "third_party_license_metadata")
+            fontLicenses.forEach { (name, licenseFile) ->
+                val text = licenseFile.readBytes()
+                val offset = licensesFile.length()
+                licensesFile.appendBytes(text + "\n".toByteArray())
+                val metadata = metadataFile.readText()
+                val separator = if (metadata.isEmpty() || metadata.endsWith("\n")) "" else "\n"
+                metadataFile.appendText("$separator$offset:${text.size} $name\n")
+            }
+        }
+    }
 }

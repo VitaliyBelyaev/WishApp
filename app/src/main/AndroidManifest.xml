@@ -16,10 +16,12 @@
             android:theme="@style/WishAppSplash"
             tools:replace="android:allowBackup,android:dataExtractionRules,android:fullBackupContent">
 
+        <!-- singleTask: окно всегда одно. Иначе «Поделиться» из браузера создаёт новое окно в задаче
+             браузера, и присланное не попадает в уже открытую шторку новой хотелки -->
         <activity
                 android:name=".ui.AppActivity"
                 android:exported="true"
-                android:launchMode="singleTop"
+                android:launchMode="singleTask"
                 android:theme="@style/WishAppSplash"
                 android:windowSoftInputMode="adjustResize">
 
@@ -32,6 +34,14 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Картинка из другого приложения становится новой хотелкой с этим фото -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

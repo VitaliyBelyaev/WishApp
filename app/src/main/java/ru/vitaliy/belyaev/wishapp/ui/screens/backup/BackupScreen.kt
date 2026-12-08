@@ -1,340 +1,536 @@
 package ru.vitaliy.belyaev.wishapp.ui.screens.backup
 
-import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.vitaliy.belyaev.wishapp.R
-import ru.vitaliy.belyaev.wishapp.domain.model.analytics.BackupScreenShowEvent
-import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupForceUpdateAppDataClickedEvent
-import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupGiveDrivePermissionClickedEvent
-import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupInfoIconClickedEvent
-import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.BackupRestoreBackupClickedEvent
-import ru.vitaliy.belyaev.wishapp.domain.repository.AnalyticsRepository
-import ru.vitaliy.belyaev.wishapp.ui.AppActivity
-import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
-import ru.vitaliy.belyaev.wishapp.ui.core.alert_dialog.DestructiveConfirmationAlertDialog
-import ru.vitaliy.belyaev.wishapp.ui.core.bottomsheet.WishAppBottomSheetM3
-import ru.vitaliy.belyaev.wishapp.ui.core.icon.ThemedIcon
-import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.SnackbarMessage
-import ru.vitaliy.belyaev.wishapp.ui.core.topappbar.WishAppTopBar
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.BackupSheetContent
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.ContentText
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.CurrentBackupView
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.DrivePermissionRationaleView
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.ForceUpdateAppDataView
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.LoadingView
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.ManageAccountView
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.components.RestoreBackupView
-import ru.vitaliy.belyaev.wishapp.ui.theme.AppButtonDefaults
+import ru.vitaliy.belyaev.wishapp.domain.model.BackupInfo
+import ru.vitaliy.belyaev.wishapp.ui.components.header.HeaderButtonSize
+import ru.vitaliy.belyaev.wishapp.ui.components.header.PageHeader
+import ru.vitaliy.belyaev.wishapp.ui.components.header.PageHeaderCollapse
+import ru.vitaliy.belyaev.wishapp.ui.components.header.headerHeight
+import ru.vitaliy.belyaev.wishapp.ui.core.snackbar.AppSnackMessage
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishSheet
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.sheetBottomPadding
+import ru.vitaliy.belyaev.wishapp.ui.theme.AppThemeExtras
+import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppSpacing
+import ru.vitaliy.belyaev.wishapp.ui.theme.bodyS
+import ru.vitaliy.belyaev.wishapp.ui.theme.titleM
+import ru.vitaliy.belyaev.wishapp.utils.BytesSizeFormatter
 import ru.vitaliy.belyaev.wishapp.utils.openGooglePlay
-import ru.vitaliy.belyaev.wishapp.utils.showDismissableSnackbar
+import ru.vitaliy.belyaev.wishapp.utils.restartAppWithDelayMillis
 import ru.vitaliy.belyaev.wishapp.utils.trackScreenShow
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterialApi::class,
-    ExperimentalFoundationApi::class,
-    ExperimentalComposeUiApi::class
+class BackupActions(
+    val onBack: () -> Unit,
+    val onShowMessage: (AppSnackMessage) -> Unit,
 )
+
+/** Какое окно подтверждения открыто. */
+internal enum class BackupDialog { CREATE_OVER, RESTORE, REPLACE }
+
+/**
+ * Резервная копия нового вида: сверху статус данных, главное действие зависит от ситуации,
+ * второстепенное тише ниже. Окна подтверждения только там, где данные заменяются безвозвратно.
+ */
 @Composable
-internal fun BackupScreen(
-    onBackPressed: () -> Unit,
-    analyticsRepository: AnalyticsRepository,
-    viewModel: BackupViewModel = hiltViewModel(),
-    appViewModel: AppActivityViewModel = hiltViewModel(LocalActivity.current as AppActivity),
-) {
+fun BackupScreen(actions: BackupActions) {
+    BackupScreen(actions = actions, viewModel = hiltViewModel())
+}
 
-    val viewState by viewModel.viewState.collectAsStateWithLifecycle()
-    val loadingState by viewModel.loadingState.collectAsStateWithLifecycle()
-
+@Composable
+internal fun BackupScreen(actions: BackupActions, viewModel: BackupViewModel) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState: ScrollState = rememberScrollState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val openCreateBackupConfirmationDialog: MutableState<Boolean> = remember { mutableStateOf(false) }
-    val openRestoreBackupConfirmationDialog: MutableState<Boolean> = remember { mutableStateOf(false) }
-    val openForceUpdateAppDataConfirmationDialog: MutableState<Boolean> = remember { mutableStateOf(false) }
+    trackScreenShow { viewModel.trackScreenShow() }
 
-    val modalBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showBottomSheet by remember { mutableStateOf(false) }
-
-    trackScreenShow { analyticsRepository.trackEvent(BackupScreenShowEvent) }
-
-    val drivePermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            viewModel.onSignInResultReceived(result)
-        }
-
-    LaunchedEffect(key1 = Unit) {
-        viewModel.showSnackFlow.collect {
-            val message: String = when (it) {
-                is SnackbarMessage.StringResInt -> resources.getString(it.value)
-                is SnackbarMessage.StringValue -> it.value
-            }
-            snackbarHostState.showDismissableSnackbar(message)
-        }
-    }
-    LaunchedEffect(key1 = Unit) {
-        viewModel.showUpdateAppToRestoreFlow.collect {
-            val result = snackbarHostState.showDismissableSnackbar(
-                message = resources.getString(R.string.backup_restore_newer_version_text),
-                actionLabel = resources.getString(R.string.backup_update_app_action),
-            )
-            if (result == SnackbarResult.ActionPerformed) context.openGooglePlay()
-        }
+    val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onSignInResult(it)
     }
 
-    val topAppBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            WishAppTopBar(
-                stringResource(R.string.backup),
-                withBackIcon = true,
-                onBackPressed = onBackPressed,
-                scrollBehavior = topAppBarScrollBehavior,
-                actions = {
-                    IconButton(
-                        onClick = {
-                            analyticsRepository.trackEvent(BackupInfoIconClickedEvent)
-                            showBottomSheet = true
-                        }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_info),
-                            contentDescription = "Backup info"
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                snackbar = { snackbarData ->
-                    Snackbar(
-                        snackbarData = snackbarData,
-                        actionOnNewLine = true,
-                    )
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                is BackupEvent.Message -> AppSnackMessage(
+                    text = resources.getString(event.text),
+                    actionLabel = event.retry?.let { resources.getString(R.string.retry) },
+                    onAction = event.retry,
+                )
+                // Висит, пока не закроют: без обновления копию не вернуть
+                BackupEvent.NewerVersion -> AppSnackMessage(
+                    text = resources.getString(R.string.backup_restore_newer_version_text),
+                    actionLabel = resources.getString(R.string.backup_update_app_action),
+                    onAction = { context.openGooglePlay() },
+                    duration = SnackbarDuration.Indefinite,
+                )
+                BackupEvent.Restored -> {
+                    context.restartAppWithDelayMillis(RESTART_DELAY_MILLIS)
+                    AppSnackMessage(text = resources.getString(R.string.snack_backup_restored))
                 }
-            )
+            }
+            actions.onShowMessage(message)
         }
-    ) { pd ->
+    }
+
+    BackupContent(
+        state = state,
+        callbacks = object : BackupCallbacks {
+            override fun onBack() = actions.onBack()
+            override fun onInfo() = viewModel.onInfoClicked()
+            override fun onAllowAccess() {
+                viewModel.onAllowAccessClicked()
+                signInLauncher.launch(viewModel.signInIntent)
+            }
+            override fun onRefresh() = viewModel.onRefreshClicked()
+            override fun onCreate() = viewModel.onCreateClicked()
+            override fun onRestore() = viewModel.onRestoreConfirmed()
+            override fun onSignOut() = viewModel.onSignOutClicked()
+            override fun onDisconnect() = viewModel.onDisconnectClicked()
+        },
+    )
+}
+
+internal interface BackupCallbacks {
+    fun onBack()
+    fun onInfo()
+    fun onAllowAccess()
+    fun onRefresh()
+    fun onCreate()
+
+    /** Восстановление уже подтверждено в окне. */
+    fun onRestore()
+    fun onSignOut()
+    fun onDisconnect()
+}
+
+@Composable
+internal fun BackupContent(state: BackupState, callbacks: BackupCallbacks) {
+    val work = state.work
+    if (work is BackupWork.Restoring) {
+        // Данные заменяются: уйти с экрана нельзя, после него приложение перезапустится
+        BackHandler {}
+        RestoringScreen(progressText = progressText(work.progress), fraction = work.progress?.fraction)
+        return
+    }
+
+    var dialog by rememberSaveable { mutableStateOf<BackupDialog?>(null) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val collapsePx = with(LocalDensity.current) { PageHeaderCollapse.toPx() }
+    val progress: () -> Float = { (scrollState.value / collapsePx).coerceIn(0f, 1f) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
         Column(
             modifier = Modifier
-                .verticalScroll(scrollState)
                 .fillMaxSize()
-                .padding(pd)
+                .verticalScroll(scrollState)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(start = WishAppSpacing.s4, end = WishAppSpacing.s4, top = headerHeight() + WishAppSpacing.s1)
+                .testTag(BackupTestTags.CONTENT),
         ) {
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(16.dp)
-            )
-
-            when (val state = viewState) {
-                is BackupViewState.None -> {
-                }
-
-                is BackupViewState.DrivePermissionRationale -> {
-                    DrivePermissionRationaleView {
-                        analyticsRepository.trackEvent(BackupGiveDrivePermissionClickedEvent)
-                        drivePermissionLauncher.launch(viewModel.signInIntent)
-                    }
-                }
-
-                is BackupViewState.NoBackup -> {
-                    CurrentBackupView(
-                        onCreateBackupClicked = { viewModel.onCreateBackupClicked(context) },
-                        onRefreshBackupInfoClicked = { viewModel.onRefreshBackupInfoClicked() }
-                    )
-
-                    Divider(modifier = Modifier.padding(vertical = 16.dp))
-
-                    ManageAccountView(
-                        accountEmail = state.backupInfo.accountEmail,
-                        onSignOutClicked = { viewModel.onSignOutClicked() },
-                        onDisconnectAccountClicked = { viewModel.onDisconnectAccountClicked() }
+            BackupBody(state = state, callbacks = callbacks, onDialog = { dialog = it })
+            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+        PageHeader(
+            title = stringResource(R.string.backup_title),
+            progress = progress,
+            onBack = callbacks::onBack,
+            action = {
+                IconButton(
+                    onClick = {
+                        callbacks.onInfo()
+                        showInfo = true
+                    },
+                    modifier = Modifier.size(HeaderButtonSize),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ms_info_filled),
+                        contentDescription = stringResource(R.string.cd_backup_info),
                     )
                 }
+            },
+        )
+    }
 
-                is BackupViewState.CheckBackupError -> {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        ContentText(
-                            text = stringResource(R.string.backup_check_backup_error_message),
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        Button(
-                            onClick = { viewModel.onRetryCheckBackupClicked() },
-                            shape = AppButtonDefaults.defaultButtonShape(),
-                        ) {
-                            ThemedIcon(
-                                painter = painterResource(R.drawable.ic_refresh),
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.backup_retry_check))
-                        }
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-                    ManageAccountView(
-                        accountEmail = null,
-                        onSignOutClicked = { viewModel.onSignOutClicked() },
-                        onDisconnectAccountClicked = { viewModel.onDisconnectAccountClicked() }
-                    )
-                }
-
-                is BackupViewState.CurrentBackup -> {
-                    CurrentBackupView(
-                        backupInfo = state.backupInfo,
-                        onCreateBackupClicked = {
-                            when (state) {
-                                is BackupViewState.CurrentBackup.WithRestore -> {
-                                    openCreateBackupConfirmationDialog.value = true
-                                }
-
-                                is BackupViewState.CurrentBackup.WithForceUpdate -> {
-                                    viewModel.onCreateBackupClicked(context)
-                                }
-                            }
-                        },
-                        onRefreshBackupInfoClicked = { viewModel.onRefreshBackupInfoClicked() }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-                    when (state) {
-                        is BackupViewState.CurrentBackup.WithRestore -> {
-                            RestoreBackupView(
-                                onRestoreBackupClicked = {
-                                    analyticsRepository.trackEvent(BackupRestoreBackupClickedEvent)
-                                    openRestoreBackupConfirmationDialog.value = true
-                                }
-                            )
-                        }
-
-                        is BackupViewState.CurrentBackup.WithForceUpdate -> {
-                            ForceUpdateAppDataView(
-                                onForceUpdateClicked = {
-                                    analyticsRepository.trackEvent(BackupForceUpdateAppDataClickedEvent)
-                                    openForceUpdateAppDataConfirmationDialog.value = true
-                                }
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-                    ManageAccountView(
-                        accountEmail = state.backupInfo.accountEmail,
-                        onSignOutClicked = { viewModel.onSignOutClicked() },
-                        onDisconnectAccountClicked = { viewModel.onDisconnectAccountClicked() }
-                    )
-                }
-            }
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(16.dp)
-            )
-        }
-
-        if (openCreateBackupConfirmationDialog.value) {
-            DestructiveConfirmationAlertDialog(
-                onDismissRequest = { openCreateBackupConfirmationDialog.value = false },
-                title = { Text(stringResource(R.string.backup_create_backup_confirm_dialog_title)) },
-                text = { Text(stringResource(R.string.backup_create_backup_confirm_dialog_message)) },
-                confirmButtonText = { Text(stringResource(R.string.backup_create_backup_confirm_dialog_positive_text)) },
-                confirmClick = {
-                    openCreateBackupConfirmationDialog.value = false
-                    viewModel.onCreateBackupClicked(context)
-                },
-            )
-        }
-
-        if (openRestoreBackupConfirmationDialog.value) {
-            DestructiveConfirmationAlertDialog(
-                onDismissRequest = { openRestoreBackupConfirmationDialog.value = false },
-                title = { Text(stringResource(R.string.backup_restore_backup_confirm_dialog_title)) },
-                text = { Text(stringResource(R.string.backup_restore_backup_confirm_dialog_message)) },
-                confirmButtonText = { Text(stringResource(R.string.backup_restore_backup_confirm_dialog_positive_text)) },
-                confirmClick = {
-                    openRestoreBackupConfirmationDialog.value = false
-                    viewModel.onRestoreBackupClicked(context)
-                },
-            )
-        }
-
-        if (openForceUpdateAppDataConfirmationDialog.value) {
-            DestructiveConfirmationAlertDialog(
-                onDismissRequest = { openForceUpdateAppDataConfirmationDialog.value = false },
-                title = { Text(stringResource(R.string.backup_force_update_confirm_dialog_title)) },
-                text = { Text(stringResource(R.string.backup_force_update_confirm_dialog_message)) },
-                confirmButtonText = { Text(stringResource(R.string.backup_force_update_confirm_dialog_positive_text)) },
-                confirmClick = {
-                    openForceUpdateAppDataConfirmationDialog.value = false
-                    viewModel.onRestoreBackupClicked(context)
-                },
-            )
-        }
-
-        if (showBottomSheet) {
-            WishAppBottomSheetM3(
-                onDismissRequest = { showBottomSheet = false },
-                sheetState = modalBottomSheetState,
-            ) {
-                BackupSheetContent()
-            }
-        }
-
-        LoadingView(loadingState = loadingState)
+    dialog?.let { shown ->
+        BackupDialogFor(
+            dialog = shown,
+            onConfirm = {
+                dialog = null
+                if (shown == BackupDialog.CREATE_OVER) callbacks.onCreate() else callbacks.onRestore()
+            },
+            onDismiss = { dialog = null },
+        )
+    }
+    if (showInfo) {
+        BackupInfoSheet(onDismiss = { showInfo = false })
     }
 }
+
+/**
+ * Карточка статуса и всё, что под ней. Смена состояния не скачет: карточка растворяется в новую,
+ * а высота меняется плавно. Прогресс внутри того же состояния обновляется без анимации.
+ */
+@Composable
+private fun BackupBody(state: BackupState, callbacks: BackupCallbacks, onDialog: (BackupDialog) -> Unit) {
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it.cardKey() },
+        transitionSpec = { backupFade() },
+        label = "backupCard",
+    ) { shown ->
+        Column { StatusCardFor(shown, callbacks, onDialog) }
+    }
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it.belowKey() },
+        transitionSpec = { backupFade() },
+        label = "backupBelowCard",
+    ) { shown ->
+        Column { BelowCard(shown, callbacks, onDialog) }
+    }
+}
+
+private fun AnimatedContentTransitionScope<BackupState>.backupFade(): ContentTransform =
+    fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_OUT_MILLIS)) togetherWith
+        fadeOut(tween(FADE_OUT_MILLIS)) using
+        SizeTransform(clip = false) { _, _ -> tween(SIZE_MILLIS) }
+
+/** Какая карточка сверху: пока ключ тот же, карточка не перерисовывается анимацией. */
+private fun BackupState.cardKey(): String = when (val status = status) {
+    BackupStatus.Loading -> "loading"
+    BackupStatus.SignedOut -> "signedOut"
+    is BackupStatus.Checking -> "checking"
+    is BackupStatus.CheckFailed -> "checkFailed"
+    is BackupStatus.NoBackup -> if (work is BackupWork.Saving) "saving" else "none"
+    is BackupStatus.HasBackup -> when {
+        work is BackupWork.Saving -> "saving"
+        status.isRestoreSuggested -> "restore"
+        else -> "safe"
+    }
+}
+
+/** Что под карточкой: только аккаунт или ещё «Другие действия». */
+private fun BackupState.belowKey(): String = when (val status = status) {
+    BackupStatus.Loading, BackupStatus.SignedOut -> "empty"
+    is BackupStatus.HasBackup -> "actions|${status.isRestoreSuggested && work == null}|${work == null}"
+    else -> "account|${work == null}"
+}
+
+@Composable
+private fun StatusCardFor(state: BackupState, callbacks: BackupCallbacks, onDialog: (BackupDialog) -> Unit) {
+    val work = state.work
+    when (val status = state.status) {
+        BackupStatus.Loading -> Unit
+        BackupStatus.SignedOut -> StatusCard(
+            tone = CardTone.PLAIN,
+            icon = R.drawable.ic_ms_cloud_done_filled,
+            title = stringResource(R.string.backup_in_drive),
+            text = stringResource(R.string.backup_in_drive_text),
+        ) {
+            CardButton(
+                text = stringResource(R.string.backup_allow_access_to_drive_text),
+                onClick = callbacks::onAllowAccess,
+            )
+        }
+        is BackupStatus.Checking -> StatusCard(
+            tone = CardTone.PLAIN,
+            icon = R.drawable.ic_ms_cloud_done_filled,
+            title = stringResource(R.string.backup_checking),
+        ) {
+            BackupProgressBar(
+                fraction = null,
+                color = MaterialTheme.colorScheme.tertiary,
+                track = AppThemeExtras.colors.surfaceCard,
+            )
+        }
+        is BackupStatus.CheckFailed -> StatusCard(
+            tone = CardTone.ERROR,
+            icon = R.drawable.ic_ms_cloud_off_filled,
+            title = stringResource(R.string.backup_check_failed),
+            text = stringResource(R.string.backup_data_ok_retry),
+        ) {
+            CardButton(text = stringResource(R.string.retry), onClick = callbacks::onRefresh)
+        }
+        is BackupStatus.NoBackup -> if (work is BackupWork.Saving) {
+            SavingCard(work)
+        } else {
+            StatusCard(
+                tone = CardTone.WARN,
+                icon = R.drawable.ic_ms_cloud_off_filled,
+                title = stringResource(R.string.backup_none_title),
+                text = stringResource(R.string.backup_none_text),
+                onRefresh = callbacks::onRefresh,
+            ) {
+                CardButton(text = stringResource(R.string.backup_create), onClick = callbacks::onCreate)
+            }
+        }
+        is BackupStatus.HasBackup -> HasBackupCard(status, work, callbacks, onDialog)
+    }
+}
+
+@Composable
+private fun HasBackupCard(
+    status: BackupStatus.HasBackup,
+    work: BackupWork?,
+    callbacks: BackupCallbacks,
+    onDialog: (BackupDialog) -> Unit,
+) {
+    val backup = status.backup
+    when {
+        work is BackupWork.Saving -> SavingCard(work)
+        status.isRestoreSuggested -> {
+            StatusCard(
+                tone = CardTone.PLAIN,
+                icon = R.drawable.ic_ms_history,
+                title = stringResource(R.string.backup_exists_title),
+                text = listOf(
+                    backupDetails(backup),
+                    stringResource(R.string.backup_not_restored),
+                ).joinToString(" "),
+                onRefresh = callbacks::onRefresh,
+            ) {
+                CardButton(text = stringResource(R.string.backup_restore), onClick = { onDialog(BackupDialog.RESTORE) })
+            }
+            Text(
+                text = stringResource(R.string.backup_restore_warning),
+                style = MaterialTheme.typography.bodyS,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = WishAppSpacing.s1,
+                    end = WishAppSpacing.s1,
+                    top = WishAppSpacing.s2,
+                ),
+            )
+        }
+        else -> StatusCard(
+            tone = CardTone.DONE,
+            icon = R.drawable.ic_ms_cloud_done_filled,
+            title = stringResource(R.string.backup_all_safe),
+            text = formatBackupDate(backup.modifiedDateTime),
+            onRefresh = callbacks::onRefresh,
+        ) {
+            Text(
+                text = backupMeta(backup),
+                style = MaterialTheme.typography.cardText,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            CardButton(text = stringResource(R.string.backup_save_now), onClick = callbacks::onCreate, isDone = true)
+        }
+    }
+}
+
+@Composable
+private fun BelowCard(state: BackupState, callbacks: BackupCallbacks, onDialog: (BackupDialog) -> Unit) {
+    val work = state.work
+    val isIdle = work == null
+    val status = state.status
+    if (status is BackupStatus.HasBackup) {
+        BackupSectionLabel(stringResource(R.string.backup_other))
+        BackupList(enabled = isIdle) {
+            if (status.isRestoreSuggested && isIdle) {
+                BackupRow(
+                    icon = R.drawable.ic_ms_cloud_done_filled,
+                    title = stringResource(R.string.backup_create_new),
+                    subtitle = stringResource(R.string.backup_replaces_drive),
+                    onClick = { onDialog(BackupDialog.CREATE_OVER) },
+                )
+            } else {
+                BackupRow(
+                    icon = R.drawable.ic_ms_history,
+                    title = stringResource(R.string.backup_replace),
+                    subtitle = stringResource(R.string.backup_replace_hint).takeIf { isIdle },
+                    onClick = { onDialog(BackupDialog.REPLACE) }.takeIf { isIdle },
+                )
+            }
+        }
+    }
+    // Проверка и ошибка проверки не блокируют выход из аккаунта
+    val accountEnabled = isIdle || status is BackupStatus.Checking || status is BackupStatus.CheckFailed
+    AccountSection(
+        account = status.account,
+        name = state.accountName,
+        photoUrl = state.accountPhotoUrl,
+        enabled = accountEnabled,
+        callbacks = callbacks,
+    )
+}
+
+/** «Сохраняем…» вместо карточки статуса: мегабайты, когда размер известен. */
+@Composable
+private fun SavingCard(work: BackupWork.Saving) {
+    StatusCard(
+        tone = CardTone.DONE,
+        icon = R.drawable.ic_ms_cloud_done_filled,
+        title = stringResource(R.string.backup_saving),
+        text = progressText(work.progress),
+    ) {
+        BackupProgressBar(
+            fraction = work.progress?.fraction,
+            color = MaterialTheme.colorScheme.tertiary,
+            track = AppThemeExtras.colors.surfaceCard,
+        )
+    }
+}
+
+/** Кто вошёл — шапкой с аватаром, не строкой: её не путают с действиями ниже. */
+@Composable
+private fun AccountSection(
+    account: String?,
+    name: String?,
+    photoUrl: String?,
+    enabled: Boolean,
+    callbacks: BackupCallbacks,
+) {
+    if (account == null) return
+    BackupSectionLabel(stringResource(R.string.backup_account))
+    BackupList(enabled = enabled) {
+        AccountHeader(email = account, name = name, photoUrl = photoUrl)
+        BackupRow(
+            icon = R.drawable.ic_ms_logout,
+            title = stringResource(R.string.backup_account_sing_out_button_text),
+            onClick = callbacks::onSignOut.takeIf { enabled },
+        )
+        BackupRow(
+            icon = R.drawable.ic_ms_close,
+            title = stringResource(R.string.backup_account_disconnect_button_text),
+            subtitle = stringResource(R.string.backup_disconnect_hint),
+            onClick = callbacks::onDisconnect.takeIf { enabled },
+        )
+    }
+}
+
+private const val FADE_IN_MILLIS = 220
+private const val FADE_OUT_MILLIS = 90
+private const val SIZE_MILLIS = 300
+
+@Composable
+private fun BackupDialogFor(dialog: BackupDialog, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val (title, text, confirm) = when (dialog) {
+        BackupDialog.CREATE_OVER -> Triple(
+            R.string.backup_new_confirm_title,
+            R.string.backup_new_confirm_text,
+            R.string.backup_create_backup_confirm_dialog_positive_text,
+        )
+        BackupDialog.RESTORE -> Triple(
+            R.string.backup_restore_confirm_title,
+            R.string.backup_restore_confirm_text,
+            R.string.backup_restore_backup_confirm_dialog_positive_text,
+        )
+        BackupDialog.REPLACE -> Triple(
+            R.string.backup_replace_confirm_title,
+            R.string.backup_restore_confirm_text,
+            R.string.backup_replace_action,
+        )
+    }
+    BackupConfirmDialog(
+        title = stringResource(title),
+        text = stringResource(text),
+        confirm = stringResource(confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Шторка «Как работает копия» по «i» в шапке. */
+@Composable
+private fun BackupInfoSheet(onDismiss: () -> Unit) {
+    WishSheet(onDismiss = onDismiss) {
+        Text(
+            text = stringResource(R.string.backup_help_title),
+            style = MaterialTheme.typography.titleM,
+            modifier = Modifier.padding(bottom = WishAppSpacing.s2),
+        )
+        listOf(R.string.backup_help_1, R.string.backup_help_2).forEach { paragraph ->
+            Text(
+                text = stringResource(paragraph),
+                style = MaterialTheme.typography.cardText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(sheetBottomPadding()))
+    }
+}
+
+@Composable
+private fun progressText(progress: BackupProgress?): String = if (progress == null) {
+    stringResource(R.string.backup_preparing)
+} else {
+    stringResource(
+        R.string.backup_progress,
+        BytesSizeFormatter.format(progress.loadedBytes),
+        BytesSizeFormatter.format(progress.totalBytes),
+    )
+}
+
+/** «15 октября, 18:30, 2,4 МБ, Samsung S24.» для карточки «Есть копия». */
+@Composable
+private fun backupDetails(backup: BackupInfo.Value): String =
+    listOf(formatBackupDate(backup.modifiedDateTime), backupMeta(backup)).joinToString(", ") + "."
+
+/** Размер и телефон, с которого сделана копия. */
+private fun backupMeta(backup: BackupInfo.Value): String =
+    listOfNotNull(BytesSizeFormatter.format(backup.sizeInBytes), backup.device).joinToString(", ")
+
+object BackupTestTags {
+    const val CONTENT = "backup_content"
+    const val STATUS = "backup_status"
+    const val CONFIRM = "backup_confirm"
+    const val RESTORING = "backup_restoring"
+}
+
+private const val RESTART_DELAY_MILLIS = 3000L

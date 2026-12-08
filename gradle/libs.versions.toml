@@ -25,8 +25,17 @@ googleServices = "4.5.0"
 firebaseCrashlyticsPlugin = "3.0.8"
 firebasePerfPlugin = "2.0.2"
 sqlDelightPlugin = "2.4.1"
+# Статический анализ: см. docs/CODE_STYLE.md
+ktlintPlugin = "14.2.0"
+ktlint = "1.8.0"
+# detekt 2.0 пока в альфе; composeRules собраны под конкретную альфу, поднимать вместе
+detekt = "2.0.0-alpha.6"
+composeRules = "0.6.8"
 
 [libraries]
+#Static analysis
+composeRules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "composeRules" }
+
 #Kotlin
 kotlin-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinCoroutines" }
 kotlin-dateTime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinDateTime" }
@@ -91,12 +100,15 @@ google-api-services-drive = { module = "com.google.apis:google-api-services-driv
 
 android-tools-desugar = { module = "com.android.tools:desugar_jdk_libs", version = "2.1.5" }
 coilKt-coilCompose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coilKt-coilNetworkOkhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 amplitude = { module = "com.amplitude:analytics-android", version = "1.37.0" }
 kmmUuid = { module = "com.benasher44:uuid", version = "0.8.4" }
 napier = { module = "io.github.aakira:napier", version = "2.7.1" }
 timber = { module = "com.jakewharton.timber:timber", version = "5.0.1" }
 squareup-leakcanary-leakcanaryAndroid = { module = "com.squareup.leakcanary:leakcanary-android", version = "2.14" }
 saket-telephoto-zoomableImageCoil = { module = "me.saket.telephoto:zoomable-image-coil3", version = "0.19.0" }
+# Перетаскивание в сетке нового вида
+reorderable = { module = "sh.calvin.reorderable:reorderable", version = "3.1.0" }
 
 #OkHttp
 squareup-okhttp3-okhttpBom = { module = "com.squareup.okhttp3:okhttp-bom", version = "5.5.1" }
@@ -134,3 +146,5 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }
 firebase-perf = { id = "com.google.firebase.firebase-perf", version.ref = "firebasePerfPlugin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

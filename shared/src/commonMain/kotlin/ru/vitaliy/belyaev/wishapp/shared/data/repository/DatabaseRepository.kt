@@ -13,25 +13,29 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import ru.vitaliy.belyaev.wishapp.shared.data.coroutines.DispatcherProvider
+import ru.vitaliy.belyaev.wishapp.shared.data.database.GetWishTags
 import ru.vitaliy.belyaev.wishapp.shared.data.database.ImageQueries
-import ru.vitaliy.belyaev.wishapp.shared.data.database.Tag
 import ru.vitaliy.belyaev.wishapp.shared.data.database.TagQueries
 import ru.vitaliy.belyaev.wishapp.shared.data.database.Wish
 import ru.vitaliy.belyaev.wishapp.shared.data.database.WishAppDb
 import ru.vitaliy.belyaev.wishapp.shared.data.database.WishQueries
-import ru.vitaliy.belyaev.wishapp.shared.data.database.WishTagRelation
 import ru.vitaliy.belyaev.wishapp.shared.data.database.WishTagRelationQueries
 import ru.vitaliy.belyaev.wishapp.shared.data.mapper.ImageMapper
 import ru.vitaliy.belyaev.wishapp.shared.data.mapper.TagMapper
 import ru.vitaliy.belyaev.wishapp.shared.data.mapper.WishMapper
+import ru.vitaliy.belyaev.wishapp.shared.domain.LinksAdapter
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.ImageEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.ImageRef
+import ru.vitaliy.belyaev.wishapp.shared.domain.entity.NewWish
+import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagColor
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.TagWithWishCount
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishEntity
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.WishSortMode
+import ru.vitaliy.belyaev.wishapp.shared.domain.entity.normalizeTagTitle
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.ImagesRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.TagsRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.WishTagRelationRepository
@@ -41,7 +45,7 @@ import ru.vitaliy.belyaev.wishapp.shared.utils.nowEpochMillis
 @OptIn(ExperimentalTime::class)
 class DatabaseRepository(
     database: WishAppDb,
-    private val dispatcherProvider: DispatcherProvider
+    private val dispatcherProvider: DispatcherProvider,
 ) : WishesRepository, WishTagRelationRepository, TagsRepository, ImagesRepository {
 
     private val wishQueries: WishQueries = database.wishQueries
@@ -64,10 +68,39 @@ class DatabaseRepository(
                         isCompleted,
                         createdTimestamp,
                         updatedTimestamp,
-                        position
+                        position,
+                        completedTimestamp,
                     )
                 }
             }
+        }
+    }
+
+    @NativeCoroutines
+    override suspend fun createWish(newWish: NewWish): String {
+        return withContext(dispatcherProvider.io()) {
+            val wishId = uuid4().toString()
+            val now = Clock.System.nowEpochMillis()
+            // Транзакция общая на все таблицы: прерванное создание не оставит хотелку без её ярлыков и фото
+            wishQueries.transaction {
+                wishQueries.insert(
+                    wishId,
+                    newWish.title,
+                    LinksAdapter.addLinksAndGetAccumulatedString(newWish.links, emptyList()),
+                    newWish.comment,
+                    false,
+                    now,
+                    now,
+                    wishQueries.getWishesCountWithValidPosition().executeAsOne(),
+                    null,
+                )
+                newWish.tagIds.distinct().forEach { tagId -> wishTagRelationQueries.insert(wishId, tagId) }
+                newWish.tagIds.firstOrNull()?.let { tagId -> wishTagRelationQueries.markShown(wishId, tagId) }
+                newWish.images.forEachIndexed { index, rawData ->
+                    imageQueries.insert(uuid4().toString(), wishId, rawData, index.toLong())
+                }
+            }
+            wishId
         }
     }
 
@@ -77,7 +110,7 @@ class DatabaseRepository(
             wishQueries.updateTitle(
                 title = newValue,
                 updatedTimestamp = Clock.System.nowEpochMillis(),
-                wishId = wishId
+                wishId = wishId,
             )
         }
     }
@@ -88,7 +121,7 @@ class DatabaseRepository(
             wishQueries.updateLink(
                 link = newValue,
                 updatedTimestamp = Clock.System.nowEpochMillis(),
-                wishId = wishId
+                wishId = wishId,
             )
         }
     }
@@ -99,7 +132,7 @@ class DatabaseRepository(
             wishQueries.updateComment(
                 comment = newValue,
                 updatedTimestamp = Clock.System.nowEpochMillis(),
-                wishId = wishId
+                wishId = wishId,
             )
         }
     }
@@ -108,10 +141,13 @@ class DatabaseRepository(
     override suspend fun updateWishIsCompleted(newValue: Boolean, wishId: String) {
         withContext(dispatcherProvider.io()) {
             wishQueries.transaction {
+                val now = Clock.System.nowEpochMillis()
+                // «Снова хочу» убирает дату: она бы осталась от прошлого исполнения
                 wishQueries.updateIsCompleted(
                     isCompleted = newValue,
-                    updatedTimestamp = Clock.System.nowEpochMillis(),
-                    wishId = wishId
+                    updatedTimestamp = now,
+                    completedTimestamp = if (newValue) now else null,
+                    wishId = wishId,
                 )
 
                 if (newValue) {
@@ -131,7 +167,7 @@ class DatabaseRepository(
         withContext(dispatcherProvider.io()) {
             wishQueries.updatePosition(
                 position = newValue,
-                wishId = wishId
+                wishId = wishId,
             )
         }
     }
@@ -141,17 +177,17 @@ class DatabaseRepository(
         wish1Id: String,
         wish1Position: Long,
         wish2Id: String,
-        wish2Position: Long
+        wish2Position: Long,
     ) {
         withContext(dispatcherProvider.io()) {
             wishQueries.transaction {
                 wishQueries.updatePosition(
                     position = wish2Position,
-                    wishId = wish1Id
+                    wishId = wish1Id,
                 )
                 wishQueries.updatePosition(
                     position = wish1Position,
-                    wishId = wish2Id
+                    wishId = wish2Id,
                 )
             }
         }
@@ -161,7 +197,7 @@ class DatabaseRepository(
     override suspend fun swapMovedWishPositionWithPassedWishes(
         wishId: String,
         wishPosition: Long,
-        passedWishes: List<WishEntity>
+        passedWishes: List<WishEntity>,
     ) {
         withContext(dispatcherProvider.io()) {
             wishQueries.transaction {
@@ -169,11 +205,11 @@ class DatabaseRepository(
                     val prevPassedWishPosition = passedWishes.getOrNull(index - 1)?.position ?: wishPosition
                     wishQueries.updatePosition(
                         position = passedWish.position,
-                        wishId = wishId
+                        wishId = wishId,
                     )
                     wishQueries.updatePosition(
                         position = prevPassedWishPosition,
-                        wishId = passedWish.id
+                        wishId = passedWish.id,
                     )
                 }
             }
@@ -185,24 +221,24 @@ class DatabaseRepository(
         startIndex: Int,
         endIndex: Int,
         wishId: String,
-        isMoveDown: Boolean
+        isMoveDown: Boolean,
     ) {
         withContext(dispatcherProvider.io()) {
             wishQueries.transaction {
                 if (isMoveDown) {
                     wishQueries.updatePositionsOnItemMoveDown(
                         position = startIndex.toLong(),
-                        position_ = endIndex.toLong()
+                        position_ = endIndex.toLong(),
                     )
                 } else {
                     wishQueries.updatePositionsOnItemMoveUp(
                         position = startIndex.toLong(),
-                        position_ = endIndex.toLong()
+                        position_ = endIndex.toLong(),
                     )
                 }
                 wishQueries.updatePosition(
                     position = endIndex.toLong(),
-                    wishId = wishId
+                    wishId = wishId,
                 )
             }
         }
@@ -217,7 +253,7 @@ class DatabaseRepository(
             .mapToOneOrNull(dispatcherProvider.io())
             .filterNotNull()
 
-        val tagsFlow: Flow<List<Tag>> = wishTagRelationQueries
+        val tagsFlow: Flow<List<GetWishTags>> = wishTagRelationQueries
             .getWishTags(id)
             .asFlow()
             .mapToList(dispatcherProvider.io())
@@ -245,7 +281,7 @@ class DatabaseRepository(
                 .executeAsOneOrNull()
                 ?: return@withContext null
 
-            val tags: List<Tag> = wishTagRelationQueries
+            val tags: List<GetWishTags> = wishTagRelationQueries
                 .getWishTags(id)
                 .executeAsList()
 
@@ -270,23 +306,34 @@ class DatabaseRepository(
         val wishesQuery: Query<Wish> = when (sortMode) {
             WishSortMode.Default,
             WishSortMode.TitleAZ,
-            WishSortMode.TitleZA -> wishQueries.getAll(isCompleted)
+            WishSortMode.TitleZA,
+            -> wishQueries.getAll(isCompleted)
             WishSortMode.CreatedDateNewest -> wishQueries.getAllByCreatedTimestampDesc(isCompleted)
             WishSortMode.CreatedDateOldest -> wishQueries.getAllByCreatedTimestampAsc(isCompleted)
         }
+        return observeWishesWithTagsAndImages(wishesQuery, sortMode)
+    }
 
+    @NativeCoroutines
+    override fun observeCompletedWishesByCompletionDate(newestFirst: Boolean): Flow<List<WishEntity>> {
+        val wishesQuery: Query<Wish> = if (newestFirst) {
+            wishQueries.getAllCompletedByCompletionDesc()
+        } else {
+            wishQueries.getAllCompletedByCompletionAsc()
+        }
+        return observeWishesWithTagsAndImages(wishesQuery, WishSortMode.Default)
+    }
+
+    private fun observeWishesWithTagsAndImages(
+        wishesQuery: Query<Wish>,
+        sortMode: WishSortMode,
+    ): Flow<List<WishEntity>> {
         val wishesFlow: Flow<List<Wish>> = wishesQuery
             .asFlow()
             .mapToList(dispatcherProvider.io())
 
-        // We need this for reactive changes of tags count in wish
-        val wishTagRelationsFlow: Flow<List<WishTagRelation>> = wishTagRelationQueries
-            .getAllRelations()
-            .asFlow()
-            .mapToList(dispatcherProvider.io())
-
-        // We need this for reactive changes of tags content in wish
-        val tagsFlow: Flow<List<TagEntity>> = observeAllTags()
+        // Перечитывается при изменении ярлыков и связей: и состав, и названия ярлыков в карточках
+        val wishTagsFlow: Flow<List<Pair<String, GetWishTags>>> = observeAllWishTags()
 
         // We need this for reactive changes of images content in wish
         val imagesFlow: Flow<List<ImageRef>> = imageQueries
@@ -294,38 +341,45 @@ class DatabaseRepository(
             .asFlow()
             .mapToList(dispatcherProvider.io())
 
-        return combine(wishesFlow, wishTagRelationsFlow, tagsFlow, imagesFlow) { wishes, _, _, allImages ->
-            val imagesByWishId = allImages.groupBy { it.wishId }
-            val wishEntities = wishes.map {
-                val tags: List<Tag> = wishTagRelationQueries
-                    .getWishTags(it.wishId)
-                    .executeAsList()
-
-                WishMapper.mapToDomain(it, tags, imagesByWishId[it.wishId].orEmpty())
-            }
+        return combine(wishesFlow, wishTagsFlow, imagesFlow) { wishes, wishTags, allImages ->
+            val wishEntities = mapWishes(wishes, wishTags, allImages)
             sortWishesByTitle(wishEntities, sortMode)
-            // Запросы тегов выше синхронные, а combine работает в контексте подписчика
         }.flowOn(dispatcherProvider.io())
+    }
+
+    /**
+     * Ярлыки всех хотелок одним запросом. Раньше на каждую хотелку шёл свой `getWishTags`, и на
+     * двухстах хотелках каждое изменение списка стоило двухсот запросов.
+     */
+    private fun allWishTagsQuery(): Query<Pair<String, GetWishTags>> =
+        wishTagRelationQueries.getAllWishTags { wishId, tagId, title, color, isShown, relationOrder ->
+            wishId to GetWishTags(tagId, title, color, isShown, relationOrder)
+        }
+
+    private fun observeAllWishTags(): Flow<List<Pair<String, GetWishTags>>> =
+        allWishTagsQuery().asFlow().mapToList(dispatcherProvider.io())
+
+    private fun mapWishes(
+        wishes: List<Wish>,
+        wishTags: List<Pair<String, GetWishTags>>,
+        images: List<ImageRef>,
+    ): List<WishEntity> {
+        // groupBy сохраняет порядок строк, поэтому ярлыки хотелки остаются по названию
+        val tagsByWishId = wishTags.groupBy({ it.first }, { it.second })
+        val imagesByWishId = images.groupBy { it.wishId }
+        return wishes.map {
+            WishMapper.mapToDomain(it, tagsByWishId[it.wishId].orEmpty(), imagesByWishId[it.wishId].orEmpty())
+        }
     }
 
     @NativeCoroutines
     override suspend fun getAllWishes(isCompleted: Boolean): List<WishEntity> {
         return withContext(dispatcherProvider.io()) {
-            val imagesByWishId = imageQueries
-                .getAllRefs(ImageMapper::mapToRef)
-                .executeAsList()
-                .groupBy { it.wishId }
-
-            wishQueries
-                .getAll(isCompleted)
-                .executeAsList()
-                .map {
-                    val tags: List<Tag> = wishTagRelationQueries
-                        .getWishTags(it.wishId)
-                        .executeAsList()
-
-                    WishMapper.mapToDomain(it, tags, imagesByWishId[it.wishId].orEmpty())
-                }
+            mapWishes(
+                wishes = wishQueries.getAll(isCompleted).executeAsList(),
+                wishTags = allWishTagsQuery().executeAsList(),
+                images = imageQueries.getAllRefs(ImageMapper::mapToRef).executeAsList(),
+            )
         }
     }
 
@@ -357,7 +411,8 @@ class DatabaseRepository(
         val wishesByTagQuery: Query<Wish> = when (sortMode) {
             WishSortMode.Default,
             WishSortMode.TitleAZ,
-            WishSortMode.TitleZA -> wishTagRelationQueries.getAllWishesByTag(tagId)
+            WishSortMode.TitleZA,
+            -> wishTagRelationQueries.getAllWishesByTag(tagId)
             WishSortMode.CreatedDateNewest -> wishTagRelationQueries.getAllWishesByTagCreatedDesc(tagId)
             WishSortMode.CreatedDateOldest -> wishTagRelationQueries.getAllWishesByTagCreatedAsc(tagId)
         }
@@ -366,8 +421,8 @@ class DatabaseRepository(
             .asFlow()
             .mapToList(dispatcherProvider.io())
 
-        // We need this for reactive changes of tag content
-        val tagFlow: Flow<Tag> = tagQueries.getById(tagId).asFlow().mapToOne(dispatcherProvider.io())
+        // Перечитывается и при переименовании ярлыка, и при изменении других ярлыков хотелок
+        val wishTagsFlow: Flow<List<Pair<String, GetWishTags>>> = observeAllWishTags()
 
         // We need this for reactive changes of images content in wish
         val imagesFlow: Flow<List<ImageRef>> = imageQueries
@@ -375,17 +430,9 @@ class DatabaseRepository(
             .asFlow()
             .mapToList(dispatcherProvider.io())
 
-        return combine(wishesByTagFlow, tagFlow, imagesFlow) { wishes, _, allImages ->
-            val imagesByWishId = allImages.groupBy { it.wishId }
-            val wishEntities = wishes.map {
-                val tags: List<Tag> = wishTagRelationQueries
-                    .getWishTags(it.wishId)
-                    .executeAsList()
-
-                WishMapper.mapToDomain(it, tags, imagesByWishId[it.wishId].orEmpty())
-            }
+        return combine(wishesByTagFlow, wishTagsFlow, imagesFlow) { wishes, wishTags, allImages ->
+            val wishEntities = mapWishes(wishes, wishTags, allImages)
             sortWishesByTitle(wishEntities, sortMode)
-            // Запросы тегов выше синхронные, а combine работает в контексте подписчика
         }.flowOn(dispatcherProvider.io())
     }
 
@@ -445,20 +492,62 @@ class DatabaseRepository(
         wishTagRelationQueries.delete(wishId, tagId)
     }
 
+    @NativeCoroutines
+    override suspend fun setShownTag(wishId: String, tagId: String) {
+        withContext(dispatcherProvider.io()) {
+            wishTagRelationQueries.transaction {
+                wishTagRelationQueries.clearShownForWish(wishId)
+                wishTagRelationQueries.markShown(wishId, tagId)
+            }
+        }
+    }
+
     // end region WishTagRelationRepository
 
     // region TagsRepository
 
     @NativeCoroutines
     override suspend fun insertTag(title: String): String {
-        val tagId = uuid4().toString()
-        tagQueries.insert(tagId, title)
-        return tagId
+        return withContext(dispatcherProvider.io()) {
+            tagQueries.transactionWithResult {
+                findTagIdWithSameTitle(title)?.let { return@transactionWithResult it }
+
+                val tagId = uuid4().toString()
+                val countsByColor = tagQueries.countByColor().executeAsList()
+                    .associate { it.color to it.tagsCount }
+                tagQueries.insert(tagId, title, TagColor.leastUsed(countsByColor).storedValue)
+                tagId
+            }
+        }
     }
 
     @NativeCoroutines
-    override suspend fun updateTagTitle(title: String, tagId: String) {
-        tagQueries.updateTitle(title, tagId)
+    override suspend fun updateTagTitle(title: String, tagId: String): Boolean {
+        return withContext(dispatcherProvider.io()) {
+            tagQueries.transactionWithResult {
+                val sameTitleTagId = findTagIdWithSameTitle(title, exceptTagId = tagId)
+                if (sameTitleTagId != null) {
+                    return@transactionWithResult false
+                }
+                tagQueries.updateTitle(title, tagId)
+                true
+            }
+        }
+    }
+
+    @NativeCoroutines
+    override suspend fun updateTagColor(color: TagColor, tagId: String) {
+        withContext(dispatcherProvider.io()) {
+            tagQueries.updateColor(color.storedValue, tagId)
+        }
+    }
+
+    // SQLite lower() не знает кириллицу, поэтому названия сравниваем в Kotlin
+    private fun findTagIdWithSameTitle(title: String, exceptTagId: String? = null): String? {
+        val key = normalizeTagTitle(title)
+        return tagQueries.getAll().executeAsList()
+            .firstOrNull { it.tagId != exceptTagId && normalizeTagTitle(it.title) == key }
+            ?.tagId
     }
 
     @NativeCoroutines
@@ -491,17 +580,19 @@ class DatabaseRepository(
     override suspend fun getTagsByWishId(wishId: String): List<TagEntity> {
         return withContext(dispatcherProvider.io()) {
             wishTagRelationQueries
-                .getWishTags(wishId, TagMapper::mapToDomain)
+                .getWishTags(wishId)
                 .executeAsList()
+                .map(TagMapper::mapToDomain)
         }
     }
 
     @NativeCoroutines
     override fun observeTagsByWishId(wishId: String): Flow<List<TagEntity>> {
         return wishTagRelationQueries
-            .getWishTags(wishId, TagMapper::mapToDomain)
+            .getWishTags(wishId)
             .asFlow()
             .mapToList(dispatcherProvider.io())
+            .map { tags -> tags.map(TagMapper::mapToDomain) }
     }
 
     @NativeCoroutines
@@ -543,21 +634,20 @@ class DatabaseRepository(
 
     @NativeCoroutines
     override suspend fun insertImage(image: ImageEntity) {
-        imageQueries.insert(
-            image.id,
-            image.wishId,
-            image.rawData
-        )
+        insertImages(listOf(image))
     }
 
+    /** Новые фото встают в конец своей хотелки, главное фото не меняется. */
     @NativeCoroutines
     override suspend fun insertImages(images: List<ImageEntity>) {
         imageQueries.transaction {
             for (image in images) {
+                val position = imageQueries.nextPositionInWish(image.wishId).executeAsOne()
                 imageQueries.insert(
                     image.id,
                     image.wishId,
-                    image.rawData
+                    image.rawData,
+                    position,
                 )
             }
         }
@@ -575,6 +665,17 @@ class DatabaseRepository(
         return imageQueries.getRefsByWishId(wishId, ImageMapper::mapToRef)
             .asFlow()
             .mapToList(dispatcherProvider.io())
+    }
+
+    @NativeCoroutines
+    override suspend fun setMainImage(wishId: String, imageId: String) {
+        imageQueries.transaction {
+            val ids = imageQueries.getRefsByWishId(wishId).executeAsList().map { it.id }
+            if (imageId !in ids) return@transaction
+            (listOf(imageId) + ids.filter { it != imageId }).forEachIndexed { index, id ->
+                imageQueries.updatePosition(index.toLong(), id)
+            }
+        }
     }
 
     @NativeCoroutines

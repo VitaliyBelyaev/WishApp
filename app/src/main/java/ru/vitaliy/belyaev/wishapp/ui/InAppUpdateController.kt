@@ -18,6 +18,7 @@ import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.google.android.play.core.ktx.requestAppUpdateInfo
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import ru.vitaliy.belyaev.wishapp.data.repository.datastore.DataStoreRepository
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events.InAppUpdateAnsweredEvent
@@ -32,8 +33,8 @@ import timber.log.Timber
  *
  * Проверяем при каждом выходе приложения на экран (`onStart`): и при запуске, и когда его разворачивают,
  * ведь многие не закрывают приложение, а сворачивают. Предлагаем, только если устройство знает
- * о новой версии не меньше [MinStalenessDays] дней: сутки запаса, чтобы успеть остановить раскатку
- * плохой версии. После показа следующий не раньше чем через [PromptIntervalDays] дней: вернувшиеся
+ * о новой версии не меньше [MIN_STALENESS_DAYS] дней: сутки запаса, чтобы успеть остановить раскатку
+ * плохой версии. После показа следующий не раньше чем через [PROMPT_INTERVAL_DAYS] дней: вернувшиеся
  * пользователи обычно заходят раз в 6–7 дней (Amplitude, ноябрь 2026), и при 5 днях предложение
  * попадает на ближайший заход, а не через один.
  * Работает только у сборок, установленных из Google Play: в остальных Play отвечает ошибкой,
@@ -46,7 +47,7 @@ internal class InAppUpdateController(
     private val dataStoreRepository: DataStoreRepository,
     private val analyticsRepository: AnalyticsRepository,
     private val onUpdateDownloaded: () -> Unit,
-    private val onDownloadStarted: () -> Unit,
+    onDownloadStarted: () -> Unit,
 ) {
 
     private val appUpdateManager: AppUpdateManager = AppUpdateManagerFactory.create(activity)
@@ -94,6 +95,8 @@ internal class InAppUpdateController(
                 } else if (shouldPrompt(info)) {
                     prompt(info)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Не из Google Play, нет Play или сети: ожидаемо, в Crashlytics не шлём
                 Timber.w(e, "In-app update info is not available")
@@ -109,13 +112,18 @@ internal class InAppUpdateController(
     }
 
     private suspend fun shouldPrompt(info: AppUpdateInfo): Boolean {
-        // Уже качается или ждёт установки: второй раз не предлагаем
-        if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE) return false
-        if (info.installStatus() in InProgressStatuses) return false
-        if (!info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) return false
-        if ((info.clientVersionStalenessDays() ?: 0) < MinStalenessDays) return false
-        val shownAt = dataStoreRepository.getUpdatePromptShownAtMillis() ?: return true
-        return System.currentTimeMillis() - shownAt >= TimeUnit.DAYS.toMillis(PromptIntervalDays)
+        val canPrompt = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
+            // Уже качается или ждёт установки: второй раз не предлагаем
+            info.installStatus() !in InProgressStatuses &&
+            info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) &&
+            (info.clientVersionStalenessDays() ?: 0) >= MIN_STALENESS_DAYS
+        return canPrompt && isPromptIntervalPassed()
+    }
+
+    private suspend fun isPromptIntervalPassed(): Boolean {
+        val shownAt = dataStoreRepository.getUpdatePromptShownAtMillis()
+        return shownAt == null ||
+            System.currentTimeMillis() - shownAt >= TimeUnit.DAYS.toMillis(PROMPT_INTERVAL_DAYS)
     }
 
     private suspend fun prompt(info: AppUpdateInfo) {
@@ -130,13 +138,13 @@ internal class InAppUpdateController(
             InAppUpdateShownEvent(
                 stalenessDays = info.clientVersionStalenessDays() ?: 0,
                 availableVersionCode = info.availableVersionCode(),
-            )
+            ),
         )
     }
 
     private companion object {
-        const val MinStalenessDays = 1
-        const val PromptIntervalDays = 5L
+        const val MIN_STALENESS_DAYS = 1
+        const val PROMPT_INTERVAL_DAYS = 5L
 
         // Отменённая или сорвавшаяся загрузка сюда не входит: такое обновление предлагаем снова
         val InProgressStatuses = setOf(

@@ -1,11 +1,9 @@
 package ru.vitaliy.belyaev.wishapp.shared.data.database
 
-import app.cash.sqldelight.db.AfterVersion
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import app.cash.sqldelight.driver.native.wrapConnection
 import co.touchlab.sqliter.DatabaseConfiguration
-import ru.vitaliy.belyaev.wishapp.shared.data.Config
 
 actual class DatabaseDriverFactory {
 
@@ -23,11 +21,11 @@ actual class DatabaseDriverFactory {
                             driver = driver,
                             oldVersion = oldVersion.toLong(),
                             newVersion = newVersion.toLong(),
-                            AfterVersion(1) { DatabaseMigrator.updateWishPositionsAfterMigrationFrom1To2(it) }
+                            *DatabaseMigrator.afterVersionCallbacks,
                         )
                     }
-                }
-            )
+                },
+            ),
         )
     }
 }

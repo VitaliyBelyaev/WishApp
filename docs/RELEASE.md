@@ -5,7 +5,9 @@
 
 ## Ветки и теги
 
-- `dev` — основная разработка, сюда вливаются feature-ветки.
+- `dev` — основная разработка, сюда вливаются feature-ветки. Перед вливанием
+  (PR или прямой merge) обязательно `./gradlew ktlintCheck detekt detektTyped`,
+  см. `docs/CODE_STYLE.md`.
 - `master` — то, что сейчас в проде. Сюда попадает только раскатанный релиз.
 - `release/android-X.Y.Z` — ветка релиза, живёт от сборки до полной раскатки.
 - Тег `android/vX.Y.Z` — коммит, из которого собран бандл, ушедший в прод.
@@ -75,6 +77,7 @@
 ### Быстрые, на debug-сборке
 
 ```bash
+./gradlew ktlintCheck detekt detektTyped
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:lintDebug
 ./gradlew :shared:compileKotlinIosArm64 :shared:linkDebugFrameworkIosSimulatorArm64
@@ -140,9 +143,10 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | g
 ```bash
 BUILD_TYPE=autotest scripts/run_smoke_test.sh
 scripts/take_screenshots.sh ru,en light,dark
+LOOK=new scripts/take_screenshots.sh ru,en light,dark
 ```
 
-- Smoke-тест идёт на сборке `autotest`: она как `release`, с теми же правилами
+- Smoke-тесты (`SmokeTest` в классическом виде и `NewLookSmokeTest` в новом) идут на сборке `autotest`: она как `release`, с теми же правилами
   R8, но подписана тестовым ключом и с тем же id, что у debug
   (`ru.vitaliy.belyaev.wishapp.debug`): поставится поверх debug-сборки. Он ловит то, что R8 вырезал или
   переименовал, а на debug этого не видно. Сам подписанный кандидат тест не
@@ -198,7 +202,8 @@ Android меняет поведение по целевому уровню API. 
 
 1. Внутреннее тестирование: загрузить бандл, проверить обновление поверх прода
    (шаг 6).
-2. Производственная версия: заметки о выпуске минимум на русском и английском.
+2. Производственная версия: заметки о выпуске минимум на русском и английском,
+   тексты держим в `docs/RELEASE_NOTES.md`.
 3. Поэтапная раскатка: сначала 5–10%, пару дней смотреть Crashlytics и Android
    vitals. Всё в порядке — 50%, затем 100%. Новые падения — остановить раскатку и
    выпустить исправление следующей версией.

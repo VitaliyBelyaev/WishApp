@@ -31,7 +31,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -61,11 +60,13 @@ import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 import ru.vitaliy.belyaev.wishapp.R
 import ru.vitaliy.belyaev.wishapp.data.repository.analytics.AmplitudeWrapper
+import ru.vitaliy.belyaev.wishapp.data.repository.backup.SqliteBackupFileVerifier
 import ru.vitaliy.belyaev.wishapp.data.repository.datastore.DataStoreRepository
 import ru.vitaliy.belyaev.wishapp.domain.CurrentBackupInfoHolder
 import ru.vitaliy.belyaev.wishapp.domain.model.BackupInfo
 import ru.vitaliy.belyaev.wishapp.domain.model.Theme
 import ru.vitaliy.belyaev.wishapp.domain.repository.BackupAuthRepository
+import ru.vitaliy.belyaev.wishapp.domain.repository.BackupLoadProgressListener
 import ru.vitaliy.belyaev.wishapp.domain.repository.BackupRepository
 import ru.vitaliy.belyaev.wishapp.domain.use_case.CreateBackupUseCase
 import ru.vitaliy.belyaev.wishapp.domain.use_case.GetExistingBackupInfoUseCase
@@ -77,14 +78,14 @@ import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.data.repository.DatabaseRepository
 import ru.vitaliy.belyaev.wishapp.shared.domain.repository.WishesRepository
 import ru.vitaliy.belyaev.wishapp.shared.utils.PrivacyPolicy
+import ru.vitaliy.belyaev.wishapp.testing.openClassicLook
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
 import ru.vitaliy.belyaev.wishapp.ui.AppActivityViewModel
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.BackupLoadProgressListener
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.BackupScreen
-import ru.vitaliy.belyaev.wishapp.ui.screens.backup.BackupViewModel
-import ru.vitaliy.belyaev.wishapp.ui.screens.wish_list.WishListScreen
-import ru.vitaliy.belyaev.wishapp.ui.screens.wish_list.WishListViewModel
-import ru.vitaliy.belyaev.wishapp.ui.theme.WishAppTheme
+import ru.vitaliy.belyaev.wishapp.ui.old.screens.backup.BackupScreen
+import ru.vitaliy.belyaev.wishapp.ui.old.screens.backup.BackupViewModel
+import ru.vitaliy.belyaev.wishapp.ui.old.screens.wish_list.WishListScreen
+import ru.vitaliy.belyaev.wishapp.ui.old.screens.wish_list.WishListViewModel
+import ru.vitaliy.belyaev.wishapp.ui.old.theme.WishAppTheme
 
 /**
  * Снимает скриншоты всех экранов Android-приложения. Запускается через
@@ -118,7 +119,7 @@ internal class ScreenshotsTest {
             override fun evaluate() {
                 assumeTrue(
                     "Запускайте через scripts/take_screenshots.sh",
-                    InstrumentationRegistry.getArguments().getString("screenshots") == "true"
+                    InstrumentationRegistry.getArguments().getString("screenshots") == "true",
                 )
                 Firebase.analytics.setAnalyticsCollectionEnabled(false)
                 Firebase.crashlytics.isCrashlyticsCollectionEnabled = false
@@ -137,6 +138,10 @@ internal class ScreenshotsTest {
 
     private val repository: DatabaseRepository
         get() = rule.activity.wishAppSdk.getDatabaseRepository()
+
+    /** Снимки для магазина пока из прежнего вида, а по умолчанию открывается новый. */
+    @Before
+    fun useClassicLook() = rule.openClassicLook()
 
     /** Клавиатура показывает буфер обмена, который эмулятор получает с компьютера. */
     @Before
@@ -309,14 +314,26 @@ internal class ScreenshotsTest {
     }
 
     @Test
-    fun snackbarInvalidSharedLink() {
+    fun wishDetailedInvalidLink() {
+        waitForText(demoData.firstWishTitle)
+        clickDescription("Add wish")
+        val linkField = rule.onAllNodes(hasSetTextAction())[LINK_FIELD_INDEX]
+        linkField.performClick()
+        linkField.performTextInput(INVALID_LINK)
+        clickDescription("Add Link")
+        shotWithText("71_wish_detailed_invalid_link", R.string.link_invalid)
+    }
+
+    @Test
+    fun wishDetailedFromSharedText() {
         waitForText(demoData.firstWishTitle)
         val intent = Intent(rule.activity, AppActivity::class.java)
             .setAction(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, INVALID_LINK)
+            .putExtra(Intent.EXTRA_TEXT, "$SHARED_TEXT_TITLE: $LINK_TO_ENTER")
         rule.activity.startActivity(intent)
-        shotWithText("71_snackbar_invalid_link", R.string.invalid_link_error_message)
+        waitForText(SHARED_TEXT_TITLE)
+        shot("71b_wish_detailed_from_shared_text")
     }
 
     @Test
@@ -329,14 +346,14 @@ internal class ScreenshotsTest {
             val dataStoreRepository = DataStoreRepository(
                 PreferenceDataStoreFactory.create {
                     activity.preferencesDataStoreFile("screenshots_${UUID.randomUUID()}")
-                }
+                },
             )
             val viewModel = WishListViewModel(
                 failingRepository,
                 repository,
                 repository,
                 activity.analyticsRepository,
-                dataStoreRepository
+                dataStoreRepository,
             )
             activity.setContent {
                 WishAppTheme(selectedTheme = Theme.SYSTEM) {
@@ -410,7 +427,12 @@ internal class ScreenshotsTest {
     fun snackbarBackupRestored() {
         showBackupScreen(
             checkBackup = { fakeBackupInfo },
-            downloadBackup = {},
+            // Проверку копии проходит только настоящая база: отдаём файл базы самого приложения
+            downloadBackup = { output ->
+                rule.activity.getDatabasePath(rule.activity.wishAppSdk.databaseName).inputStream().use {
+                    it.copyTo(output)
+                }
+            },
             contextWrapper = ::RestoreWithoutRestartContext,
         )
         confirmBackupRestore()
@@ -585,7 +607,7 @@ internal class ScreenshotsTest {
         checkBackup: suspend () -> BackupInfo,
         wasBackupCreated: Boolean = false,
         uploadBackup: suspend () -> BackupInfo.Value = { awaitCancellation() },
-        downloadBackup: suspend () -> Unit = { awaitCancellation() },
+        downloadBackup: suspend (OutputStream) -> Unit = { awaitCancellation() },
         contextWrapper: (Context) -> Context = { it },
     ): BackupViewModel {
         val activity = rule.activity
@@ -593,15 +615,23 @@ internal class ScreenshotsTest {
         val dataStoreRepository = DataStoreRepository(
             PreferenceDataStoreFactory.create {
                 activity.preferencesDataStoreFile("screenshots_${UUID.randomUUID()}")
-            }
+            },
         )
         runBlocking { dataStoreRepository.updateIsBackupWasCreated(wasBackupCreated) }
 
         val viewModel = rule.runOnUiThread {
             val currentBackupInfoHolder = CurrentBackupInfoHolder()
             val viewModel = BackupViewModel(
-                createBackupUseCase = CreateBackupUseCase(backupRepository, dataStoreRepository),
-                restoreBackupUseCase = RestoreBackupUseCase(backupRepository, dataStoreRepository),
+                createBackupUseCase = CreateBackupUseCase(
+                    backupRepository,
+                    dataStoreRepository,
+                    currentBackupInfoHolder,
+                ),
+                restoreBackupUseCase = RestoreBackupUseCase(
+                    backupRepository,
+                    dataStoreRepository,
+                    SqliteBackupFileVerifier(),
+                ),
                 isUserSignedInToBackupServiceUseCase = IsUserSignedInToBackupServiceUseCase(FakeBackupAuthRepository),
                 getExistingBackupInfoUseCase = GetExistingBackupInfoUseCase(backupRepository, currentBackupInfoHolder),
                 currentBackupInfoHolder = currentBackupInfoHolder,
@@ -657,7 +687,7 @@ internal class ScreenshotsTest {
     private class FakeBackupRepository(
         private val checkBackup: suspend () -> BackupInfo,
         private val uploadBackup: suspend () -> BackupInfo.Value,
-        private val downloadBackup: suspend () -> Unit,
+        private val downloadBackup: suspend (OutputStream) -> Unit,
     ) : BackupRepository {
 
         override suspend fun checkExistingBackup(): BackupInfo = checkBackup()
@@ -676,13 +706,19 @@ internal class ScreenshotsTest {
             progressListener: BackupLoadProgressListener,
         ) {
             progressListener.onProgressChanged(FAKE_PROGRESS, FAKE_LOADED_BYTES)
-            downloadBackup()
+            downloadBackup(outputStream)
         }
     }
 
     private object FakeBackupAuthRepository : BackupAuthRepository {
 
         override fun isSignedIn(): Boolean = true
+
+        override fun signedInEmail(): String = "anna@example.com"
+
+        override fun signedInPhotoUrl(): String? = null
+
+        override fun signedInName(): String? = null
 
         override suspend fun signInSilently() = Unit
 
@@ -788,6 +824,7 @@ internal class ScreenshotsTest {
         const val LINK_FIELD_INDEX = 2
         const val LINK_TO_ENTER = "https://example.com/headphones"
         const val INVALID_LINK = "not-a-link"
+        const val SHARED_TEXT_TITLE = "Настольная лампа"
         const val GMAIL_PACKAGE = "com.google.android.gm"
         const val FAKE_PROGRESS = 0.42
         const val FAKE_LOADED_BYTES = 1_012_924L

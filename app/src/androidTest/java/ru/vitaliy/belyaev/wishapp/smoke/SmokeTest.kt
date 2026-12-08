@@ -6,10 +6,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -32,6 +36,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -45,6 +50,8 @@ import ru.vitaliy.belyaev.wishapp.shared.data.WishAppSdk
 import ru.vitaliy.belyaev.wishapp.shared.data.database.DatabaseDriverFactory
 import ru.vitaliy.belyaev.wishapp.shared.domain.entity.createEmptyWish
 import ru.vitaliy.belyaev.wishapp.ui.AppActivity
+import ru.vitaliy.belyaev.wishapp.ui.screens.settings.SettingsTestTags
+import ru.vitaliy.belyaev.wishapp.ui.screens.wishlist.WishListTourTags
 
 /**
  * Проверка, что приложение запускается, все экраны открываются и основные действия
@@ -74,7 +81,7 @@ internal class SmokeTest {
             override fun evaluate() {
                 assumeTrue(
                     "Запускайте через scripts/run_smoke_test.sh",
-                    InstrumentationRegistry.getArguments().getString("smoke") == "true"
+                    InstrumentationRegistry.getArguments().getString("smoke") == "true",
                 )
                 // Java API вместо ktx-расширений: в сборке autotest R8 вырезает
                 // `com.google.firebase.Firebase`, приложение его не использует
@@ -98,6 +105,35 @@ internal class SmokeTest {
         (1..FILLER_WISHES_COUNT).forEach { number ->
             repository.insertWish(createEmptyWish().copy(title = fillerTitle(number)))
         }
+    }
+
+    /**
+     * Smoke-тест проходит по прежнему виду, а по умолчанию открывается новый. Переключаемся как
+     * пользователь: тур кнопкой «Дальше» до конца, потом «Классический» в настройках. Прямой вызов
+     * ViewModel не годится: на сборке autotest R8 переименовывает её методы.
+     */
+    @Before
+    fun useClassicLook() {
+        val tourCard = hasTestTag(WishListTourTags.CARD)
+        val newLookMenu = hasContentDescription(string(R.string.cd_more))
+        val classicList = hasContentDescription("Add wish")
+        val shown = { matcher: SemanticsMatcher -> rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        // Данные стираются один раз на запуск: если раньше шёл NewLookSmokeTest, тур уже пройден
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { shown(tourCard) || shown(newLookMenu) || shown(classicList) }
+        if (shown(classicList)) return
+        // Новой установке тур кончается «Понятно», обновившимся — «Оставить новый»
+        repeat(MAX_TOUR_STEPS) {
+            if (rule.onAllNodes(tourCard).fetchSemanticsNodes().isEmpty()) return@repeat
+            rule.onNode(hasTestTag(WishListTourTags.NEXT)).performClick()
+            rule.waitForIdle()
+        }
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { rule.onAllNodes(tourCard).fetchSemanticsNodes().isEmpty() }
+        clickDescription(string(R.string.cd_more))
+        rule.onNode(hasText(string(R.string.settings)) and hasClickAction()).performClick()
+        val classic = hasTestTag(SettingsTestTags.LOOK_CLASSIC)
+        rule.waitUntil(WAIT_TIMEOUT_MILLIS) { rule.onAllNodes(classic).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(classic).performClick()
+        waitForList()
     }
 
     @Test
@@ -238,17 +274,18 @@ internal class SmokeTest {
     }
 
     /**
-     * Ссылка из другого приложения: неверная даёт ошибку, верная открывает новое желание
-     * со ссылкой в поле ввода.
+     * Текст со ссылкой из другого приложения открывает новое желание: название из текста,
+     * ссылка уже сохранена. Ввод без ссылки в поле ссылки даёт ошибку под полем.
      */
     private fun receiveSharedLinks() {
-        rule.activity.startActivity(sharedTextIntent(INVALID_SHARED_LINK))
-        waitForText(string(R.string.invalid_link_error_message))
-
-        rule.activity.startActivity(sharedTextIntent(SHARED_LINK))
-        waitForText(SHARED_LINK)
-        clickDescription("Add Link")
+        rule.activity.startActivity(sharedTextIntent("$SHARED_TITLE: $SHARED_LINK"))
+        waitForText(SHARED_TITLE)
         waitForText(SHARED_LINK_HOST)
+
+        val linkField = rule.onAllNodes(hasSetTextAction())[LINK_FIELD_INDEX]
+        linkField.performTextInput(INVALID_LINK_INPUT)
+        clickDescription("Add Link")
+        waitForText(string(R.string.link_invalid))
         deleteOpenedWish()
     }
 
@@ -365,7 +402,9 @@ internal class SmokeTest {
         scrollListTo(EDITED_WISH_TITLE)
         rule.onNodeWithText(EDITED_WISH_TITLE).assertIsDisplayed()
         rule.onNodeWithText(EDITED_WISH_COMMENT).assertIsDisplayed()
-        rule.onAllNodesWithText(fillerToEdit).fetchSemanticsNodes().let { check(it.isEmpty()) { "Старое название осталось" } }
+        rule.onAllNodesWithText(fillerToEdit).fetchSemanticsNodes().let {
+            check(it.isEmpty()) { "Старое название осталось" }
+        }
     }
 
     private fun completeWish() {
@@ -496,7 +535,7 @@ internal class SmokeTest {
         clickText(string(R.string.licenses))
         assertNotNull(
             "Экран лицензий не открылся",
-            licensesMonitor.waitForActivityWithTimeout(WAIT_TIMEOUT_MILLIS)
+            licensesMonitor.waitForActivityWithTimeout(WAIT_TIMEOUT_MILLIS),
         )
         instrumentation.removeMonitor(licensesMonitor)
         device.pressBack()
@@ -593,6 +632,7 @@ internal class SmokeTest {
     private companion object {
 
         const val WAIT_TIMEOUT_MILLIS = 10_000L
+        const val MAX_TOUR_STEPS = 10
         const val BACKUP_SIGN_IN_TIMEOUT_MILLIS = 30_000L
         const val FILLER_WISHES_COUNT = 30
         const val TITLE_FIELD_INDEX = 0
@@ -604,7 +644,8 @@ internal class SmokeTest {
         const val NEW_WISH_LINK = "https://$NEW_WISH_LINK_HOST/smoke"
         const val SHARED_LINK_HOST = "example.net"
         const val SHARED_LINK = "https://$SHARED_LINK_HOST/shared"
-        const val INVALID_SHARED_LINK = "not a link"
+        const val SHARED_TITLE = "Shared smoke wish"
+        const val INVALID_LINK_INPUT = "not a link"
         const val EDITED_WISH_TITLE = "Edited smoke wish"
         const val EDITED_WISH_COMMENT = "Edited smoke comment"
         const val RENAMED_TAG_TITLE = "Renamed smoke tag"

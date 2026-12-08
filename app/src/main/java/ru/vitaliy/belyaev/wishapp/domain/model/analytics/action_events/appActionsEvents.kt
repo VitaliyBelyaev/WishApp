@@ -2,11 +2,19 @@ package ru.vitaliy.belyaev.wishapp.domain.model.analytics.action_events
 
 import ru.vitaliy.belyaev.wishapp.domain.model.analytics.AnalyticsEvent
 
-object InAppReviewRequestedEvent : AnalyticsEvent {
+/**
+ * Попросили оценку. `trigger` — действие, после которого понадобился запрос: `wish_created`,
+ * `came_true`, `bulk_came_true`, `tag_created`, `share`. Нет, если его не знаем: после перезапуска
+ * или из старого экрана ярлыков.
+ */
+data class InAppReviewRequestedEvent(val trigger: String?, val positiveActions: Int) : AnalyticsEvent {
 
     override val name: String = "InApp Review Requested"
 
-    override val params: Map<String, Any?> = emptyMap()
+    override val params: Map<String, Any?> = buildMap {
+        trigger?.let { put("trigger", it) }
+        put("positive_actions", positiveActions)
+    }
 }
 
 object InAppReviewShowEvent : AnalyticsEvent {
@@ -15,6 +23,7 @@ object InAppReviewShowEvent : AnalyticsEvent {
 
     override val params: Map<String, Any?> = emptyMap()
 }
+
 /** Предложили обновить приложение через Google Play, гибкий режим. */
 data class InAppUpdateShownEvent(
     val stalenessDays: Int,

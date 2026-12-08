@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Заставка «Загаданное сбылось», одна на оба вида: стартовое окно показывается до того, как
+  известен вид. Ниже Android 12 значок неподвижный, с 12 рисуется анимацией (values-v31).
+-->
+<resources>
+    <!-- Середина градиента значка «Среднее»: заставка продолжает значок, с которого запустили -->
+    <color name="splash_background">#B84E21</color>
+
+    <style name="WishAppSplash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_static</item>
+        <item name="postSplashScreenTheme">@style/Theme.WishApp</item>
+    </style>
+</resources>

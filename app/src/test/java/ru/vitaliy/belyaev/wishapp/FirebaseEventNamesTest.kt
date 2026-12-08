@@ -16,7 +16,7 @@ class FirebaseEventNamesTest {
         assertEquals("list_wish_moved", FirebaseEventNames.toFirebaseName("Wish List Screen - Wish Moved"))
         assertEquals(
             "wish_change_wish_completeness_clicked",
-            FirebaseEventNames.toFirebaseName("Wish Detailed Screen - Change Wish Completeness Clicked")
+            FirebaseEventNames.toFirebaseName("Wish Detailed Screen - Change Wish Completeness Clicked"),
         )
         assertEquals("inapp_review_show", FirebaseEventNames.toFirebaseName("InApp Review Show"))
     }
@@ -45,6 +45,38 @@ class FirebaseEventNamesTest {
             assertTrue("$original -> $firebaseName", firebaseNameRule.matches(firebaseName))
         }
         val duplicates = converted.values.groupingBy { it }.eachCount().filterValues { it > 1 }
+        assertTrue("Совпали имена: $duplicates", duplicates.isEmpty())
+    }
+
+    /**
+     * События нового вида собираются на экранах: строками «Экран - Действие» и помощниками трекера
+     * списка. Все имена вместе со старыми валидны для Firebase, и разные имена не склеиваются в одно.
+     */
+    @Test
+    fun newLookEventNamesAreValidAndUnique() {
+        val root = File("src/main/java/ru/vitaliy/belyaev/wishapp")
+        val dirs = listOf("ui/screens", "domain/model/analytics").map { File(root, it) }
+        dirs.forEach { assertTrue("Не найдена папка: ${it.absolutePath}", it.isDirectory) }
+
+        val literal = Regex(""""([A-Z][A-Za-z]*(?: [A-Za-z]+)* - [A-Z][A-Za-z]*(?: [A-Za-z]+)*)"""")
+        val helpers = mapOf(
+            Regex("""\bscreen\("([^"]+)"""") to "Wish List Screen - ",
+            Regex("""\btags\("([^"]+)"""") to "Tags Sheet - ",
+            Regex("""\bsearchEvent\("([^"]+)"""") to "Search - ",
+        )
+        val names = mutableSetOf("Error Shown", "Wish Created", "Undo Clicked")
+        dirs.flatMap { dir -> dir.walk().filter { it.extension == "kt" }.toList() }.forEach { file ->
+            val text = file.readText()
+            literal.findAll(text).mapTo(names) { it.groupValues[1] }
+            helpers.forEach { (regex, prefix) -> regex.findAll(text).mapTo(names) { prefix + it.groupValues[1] } }
+        }
+        assertTrue("Событий нового вида не нашлось: $names", names.size > 80)
+
+        val converted = names.associateWith(FirebaseEventNames::toFirebaseName)
+        converted.forEach { (original, firebaseName) ->
+            assertTrue("$original -> $firebaseName", firebaseNameRule.matches(firebaseName))
+        }
+        val duplicates = converted.entries.groupBy({ it.value }, { it.key }).filterValues { it.size > 1 }
         assertTrue("Совпали имена: $duplicates", duplicates.isEmpty())
     }
 }
