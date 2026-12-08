@@ -69,6 +69,7 @@ DEVICE=tablet swift scripts/store_frames.swift docs/store/ru.json ~/dev/wishapp/
 • Делитесь всем списком, одним ярлыком или выбранными хотелками: текстом, картинкой или PDF с фото
 • Резервная копия в Google Drive, чтобы ничего не потерять при переустановке или на новом телефоне
 • Светлая и тёмная тема, цвет как у обоев
+• Бесплатно и без рекламы
 • Без регистрации и аккаунта
 
 Прежний вид приложения можно вернуть в настройках.
@@ -97,6 +98,7 @@ Wishapp is a simple wish list. Write down what you want and share the list with 
 • Share the whole list, one label or selected wishes: as text, as a picture or as a PDF with photos
 • Backup in Google Drive, so nothing is lost when you reinstall or get a new phone
 • Light and dark theme, colors that match your wallpaper
+• Free, no ads
 • No sign-up or account
 
 You can bring back the previous look in settings.
@@ -109,7 +111,7 @@ Titel: Wishapp – Wunschliste
 Kurzbeschreibung:
 
 ```
-Wunschliste mit Fotos und Links. Teilen Sie sie per Messenger mit Ihren Liebsten
+Wunschliste mit Fotos und Links. Per Messenger mit Ihren Liebsten teilen
 ```
 
 Vollständige Beschreibung:
@@ -125,6 +127,7 @@ Wishapp ist eine einfache Wunschliste. Notieren Sie, was Sie sich wünschen, und
 • Teilen Sie die ganze Liste, ein Etikett oder ausgewählte Wünsche: als Text, als Bild oder als PDF mit Fotos
 • Sicherung in Google Drive, damit bei einer Neuinstallation oder auf einem neuen Handy nichts verloren geht
 • Helles und dunkles Design, Farben passend zum Hintergrundbild
+• Kostenlos und ohne Werbung
 • Ohne Registrierung und Konto
 
 Die vorherige Ansicht können Sie in den Einstellungen zurückholen.
@@ -153,6 +156,7 @@ Wishapp es una lista de deseos sencilla. Apunta lo que quieres y comparte la lis
 • Comparte toda la lista, una etiqueta o los deseos que elijas: como texto, como imagen o como PDF con fotos
 • Copia de seguridad en Google Drive para no perder nada al reinstalar o con un teléfono nuevo
 • Tema claro y oscuro, colores a juego con el fondo de pantalla
+• Gratis y sin anuncios
 • Sin registro ni cuenta
 
 Puedes recuperar el aspecto anterior en los ajustes.
@@ -181,6 +185,7 @@ Wishapp est une liste de souhaits toute simple. Notez ce qui vous fait envie et 
 • Partagez toute la liste, une étiquette ou les souhaits choisis : en texte, en image ou en PDF avec photos
 • Sauvegarde dans Google Drive pour ne rien perdre lors d’une réinstallation ou sur un nouveau téléphone
 • Thème clair et sombre, couleurs assorties au fond d’écran
+• Gratuit et sans publicité
 • Sans inscription ni compte
 
 Vous pouvez revenir à l’ancien aspect dans les réglages.
@@ -209,6 +214,7 @@ O Wishapp é uma lista de desejos simples. Anote o que você quer e compartilhe 
 • Compartilhe a lista toda, uma etiqueta ou os desejos escolhidos: como texto, como imagem ou como PDF com fotos
 • Backup no Google Drive para não perder nada ao reinstalar ou trocar de celular
 • Tema claro e escuro, cores que combinam com o papel de parede
+• Grátis e sem anúncios
 • Sem cadastro nem conta
 
 Você pode voltar ao visual anterior nas configurações.
@@ -237,6 +243,7 @@ Você pode voltar ao visual anterior nas configurações.
 • Діліться всім списком, одним ярликом або вибраними хотелками: текстом, картинкою або PDF із фото
 • Резервна копія в Google Drive, щоб нічого не втратити під час перевстановлення або на новому телефоні
 • Світла й темна тема, колір як у шпалер
+• Безкоштовно й без реклами
 • Без реєстрації та акаунта
 
 Попередній вигляд застосунку можна повернути в налаштуваннях.
