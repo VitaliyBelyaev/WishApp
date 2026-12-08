@@ -4,6 +4,8 @@ import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -75,7 +77,11 @@ internal class BackupScreenTest : WishListUiTest() {
         rule.runOnUiThread {
             rule.activity.setContent {
                 AppTheme(selectedTheme = Theme.SYSTEM, useWallpaperColors = false) {
-                    BackupContent(state = state, callbacks = callbacks)
+                    // Как в AppRoot: Surface задаёт цвет текста, без него заголовок
+                    // в тёмной теме чёрный
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        BackupContent(state = state, callbacks = callbacks)
+                    }
                 }
             }
         }
