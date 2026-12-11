@@ -5,8 +5,9 @@ https://wishapp.info/<br/>
 <a href='https://play.google.com/store/apps/details?id=ru.vitaliy.belyaev.wishapp'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' width='225'/></a>
 <a href='https://apps.apple.com/app/id6450624836'><img alt='Download on the App Store' src='https://github-production-user-asset-6210df.s3.amazonaws.com/21678329/261083041-baac00dd-7f84-49dd-a358-17ea4dc089ad.png' width='205'/></a>
 
-Multiplatform app for tracking wishes with ability to share wish list with other person in text format.<br/>
-You can also group your wishes with labels and share wishes by the label.
+Multiplatform app for a wish list: photos, links, labels and comments to every wish.<br/>
+Share the whole list or one label as text, a picture or a PDF, search by title and
+comment, and set your own order by dragging wishes.
 
 Written with Kotlin Multiplatform for Android and iOS platforms.<br/>
 
@@ -26,10 +27,10 @@ For access Flows from shared module in iOS app was used `KMP-NativeCoroutines` l
 ## Android app
 
 <p align="center">
-<img src="https://github.com/VitaliyBelyaev/WishApp/assets/21678329/31f3dfe5-5641-417a-9c5e-e2a9b6ed7d13" width="180" alt="android_1"/>
-<img src="https://github.com/VitaliyBelyaev/WishApp/assets/21678329/1d0f1911-7c37-4af5-8232-bcffd79028d2" width="180" alt="android_2"/>
-<img src="https://github.com/VitaliyBelyaev/WishApp/assets/21678329/7098f2d4-705e-4847-929b-0ab3764c14c9" width="180" alt="android_3"/>
-<img src="https://github.com/VitaliyBelyaev/WishApp/assets/21678329/9a755b13-0a82-4dff-b446-ef3f231e19e0" width="180" alt="android_4"/>
+<img src="docs/screenshots/emulator_pixel_7_api36/new-en-light/01_wish_list.png" width="180" alt="Wish list"/>
+<img src="docs/screenshots/emulator_pixel_7_api36/new-en-light/12_wish.png" width="180" alt="Wish screen"/>
+<img src="docs/screenshots/emulator_pixel_7_api36/new-en-light/10_share_menu.png" width="180" alt="Sharing"/>
+<img src="docs/screenshots/emulator_pixel_7_api36/new-en-light/06_wish_list_by_tag.png" width="180" alt="Filter by label"/>
 </p>
 
 Fully written with Jetpack Compose with Material You(Material 3) theming and dynamic colors support for Android 12 and higher.
@@ -38,10 +39,11 @@ Fully written with Jetpack Compose with Material You(Material 3) theming and dyn
 - Jetpack Compose
 - Material You
 - MVVM (Android ViewModel)
-- Jetpack Navigation for Compose
+- Navigation 3 for Compose
 - Hilt
 - Kotlin Coroutines
 - Google Drive API for backup and restore user data
+- Google Play in-app updates and reviews
 
 ## iOS app
 
